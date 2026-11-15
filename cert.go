@@ -124,7 +124,7 @@ func (m *mkcert) makeCert(hosts []string) {
 		domainCert, _ := x509.ParseCertificate(cert)
 		pfxData, err := pkcs12.LegacyRC2.WithRand(rand.Reader).Encode(priv, domainCert, []*x509.Certificate{m.caCert}, "changeit")
 		fatalIfErr(err, "failed to generate PKCS#12")
-		err = os.WriteFile(p12File, pfxData, 0644)
+		err = os.WriteFile(p12File, pfxData, 0600)
 		fatalIfErr(err, "failed to save PKCS#12")
 	}
 
