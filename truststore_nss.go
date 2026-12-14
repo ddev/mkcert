@@ -23,6 +23,7 @@ var (
 		"/usr/bin/firefox",
 		"/usr/bin/firefox-nightly",
 		"/usr/bin/firefox-developer-edition",
+		"/usr/local/bin/firefox",
 		"/snap/firefox",
 		"/Applications/Firefox.app",
 		"/Applications/FirefoxDeveloperEdition.app",
@@ -42,6 +43,12 @@ func defaultNSSDBs(home string) []string {
 }
 
 func init() {
+	dataHome := os.Getenv("XDG_DATA_HOME")
+	if !filepath.IsAbs(dataHome) {
+		dataHome = filepath.Join(os.Getenv("HOME"), ".local/share")
+	}
+	nssDBs = append(nssDBs, filepath.Join(dataHome, "pki/nssdb"))
+
 	allPaths := append(append([]string{}, nssDBs...), firefoxPaths...)
 	for _, path := range allPaths {
 		if pathExists(path) {
@@ -68,7 +75,7 @@ func init() {
 			}
 		}
 
-	case "linux":
+	case "linux", "freebsd":
 		if hasCertutil = binaryExists("certutil"); hasCertutil {
 			certutilPath, _ = exec.LookPath("certutil")
 		}
