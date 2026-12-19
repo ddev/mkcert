@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -150,7 +151,9 @@ func summarizeDir(t *testing.T, dir string) map[string]any {
 			require.NoError(t, err)
 			_, cert, caCerts, err := pkcs12.DecodeChain(data, "changeit")
 			require.NoError(t, err)
-			out[name] = []any{summarize(cert), len(caCerts)}
+			info, err := os.Stat(path)
+			require.NoError(t, err)
+			out[name] = []any{summarize(cert), len(caCerts), info.Mode().Perm()}
 		default:
 			data, err := os.ReadFile(path)
 			require.NoError(t, err)
@@ -173,8 +176,29 @@ func summarizeDir(t *testing.T, dir string) map[string]any {
 	return out
 }
 
+// applyKnownDifferences checks this fork's deliberate changes from upstream
+// v1.4.4 in the summaries of the files each tool wrote, then copies the
+// fork's value to upstream's so the rest still has to match.
+func applyKnownDifferences(t *testing.T, upstream, fork map[string]any) {
+	t.Helper()
+	for name, entry := range fork {
+		if !strings.HasSuffix(name, ".p12") && !strings.HasSuffix(name, ".pfx") {
+			continue
+		}
+		upstreamEntry, ok := upstream[name].([]any)
+		if !ok || runtime.GOOS == "windows" {
+			continue
+		}
+		// A PKCS#12 file holds the private key, so this fork writes it
+		// readable only by its owner (upstream FiloSottile/mkcert#685).
+		require.Equal(t, os.FileMode(0644), upstreamEntry[2], "upstream mode of %s", name)
+		require.Equal(t, os.FileMode(0600), entry.([]any)[2], "fork mode of %s", name)
+		upstreamEntry[2] = entry.([]any)[2]
+	}
+}
+
 // TestCompatOutput runs both tools with the same arguments and the same CA,
-// and compares the files they write.
+// and compares the files they write, apart from applyKnownDifferences.
 func TestCompatOutput(t *testing.T) {
 	upstream := upstreamBin(t)
 	caroot := t.TempDir()
@@ -212,6 +236,7 @@ func TestCompatOutput(t *testing.T) {
 					summaries[name]["output"] = out
 				}
 			}
+			applyKnownDifferences(t, summaries["upstream"]["files"].(map[string]any), summaries["fork"]["files"].(map[string]any))
 			require.Equal(t, summaries["upstream"], summaries["fork"])
 		})
 	}
