@@ -212,6 +212,8 @@ func TestFileNames(t *testing.T) {
 		{[]string{"example.test"}, []string{"example.test-key.pem", "example.test.pem"}},
 		{[]string{"*.example.test"}, []string{"_wildcard.example.test-key.pem", "_wildcard.example.test.pem"}},
 		{[]string{"::1", "localhost"}, []string{"__1+1-key.pem", "__1+1.pem"}},
+		// Upstream v1.4.4 fails here, trying to write into ./https_/.
+		{[]string{"https://example.test/path"}, []string{"https___example.test_path-key.pem", "https___example.test_path.pem"}},
 		{[]string{"-client", "example.test"}, []string{"example.test-client-key.pem", "example.test-client.pem"}},
 		{[]string{"-pkcs12", "example.test", "localhost"}, []string{"example.test+1.p12"}},
 		{[]string{"-cert-file", "both.pem", "-key-file", "both.pem", "example.test"}, []string{"both.pem"}},
