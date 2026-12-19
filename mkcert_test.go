@@ -386,3 +386,43 @@ func TestMissingCAKey(t *testing.T) {
 	out = mustRun(t, forkBin, work, isolated(caroot), "-CAROOT")
 	require.Equal(t, caroot, strings.TrimRight(out, "\r\n"))
 }
+
+// convertCAKey rewrites caroot's PKCS#8 CA key as PKCS#1 (RSA) or SEC1 (EC),
+// the formats tools such as OpenSSL write.
+func convertCAKey(t *testing.T, caroot string) {
+	t.Helper()
+	path := filepath.Join(caroot, rootKeyName)
+	var block *pem.Block
+	switch key := readKey(t, path).(type) {
+	case *rsa.PrivateKey:
+		block = &pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)}
+	case *ecdsa.PrivateKey:
+		der, err := x509.MarshalECPrivateKey(key)
+		require.NoError(t, err)
+		block = &pem.Block{Type: "EC PRIVATE KEY", Bytes: der}
+	default:
+		t.Fatalf("unexpected CA key type %T", key)
+	}
+	require.NoError(t, os.Chmod(path, 0600))
+	require.NoError(t, os.WriteFile(path, pem.EncodeToMemory(block), 0600))
+}
+
+// TestCAKeyFormats checks that mkcert issues certificates from a CA whose key
+// is in PKCS#1 or SEC1 format, as when the CA was created by another tool.
+func TestCAKeyFormats(t *testing.T) {
+	for name, args := range map[string][]string{"RSA, PKCS#1": nil, "EC, SEC1": {"-ecdsa"}} {
+		t.Run(name, func(t *testing.T) {
+			caroot, work := t.TempDir(), t.TempDir()
+			mustRun(t, forkBin, work, isolated(caroot), append(args, "first.test")...)
+			convertCAKey(t, caroot)
+			key, err := os.ReadFile(filepath.Join(caroot, rootKeyName))
+			require.NoError(t, err)
+
+			mustRun(t, forkBin, work, isolated(caroot), "example.test")
+			requireChainsTo(t, readCert(t, filepath.Join(work, "example.test.pem")), caroot)
+			after, err := os.ReadFile(filepath.Join(caroot, rootKeyName))
+			require.NoError(t, err)
+			require.Equal(t, key, after, "mkcert rewrote the CA key")
+		})
+	}
+}
