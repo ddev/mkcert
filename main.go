@@ -63,7 +63,7 @@ const advancedUsage = `Advanced options:
 
 	-csr CSR
 	    Generate a certificate based on the supplied CSR. Conflicts with
-	    all other flags and arguments except -install and -cert-file.
+	    all other flags and arguments except -install, -client and -cert-file.
 
 	-CAROOT
 	    Print the CA certificate and key storage location.

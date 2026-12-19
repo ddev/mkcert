@@ -196,7 +196,7 @@ To only install the local root CA into a subset of them, you can set the `TRUST_
 
 	-csr CSR
 	    Generate a certificate based on the supplied CSR. Conflicts with
-	    all other flags and arguments except -install and -cert-file.
+	    all other flags and arguments except -install, -client and -cert-file.
 ```
 
 > **Note:** You _must_ place these options before the domain names list.
