@@ -34,21 +34,20 @@ var (
 )
 
 func defaultNSSDBs(home string) []string {
+	// Chromium 146 and later create theirs in $XDG_DATA_HOME/pki/nssdb.
+	dataHome := os.Getenv("XDG_DATA_HOME")
+	if !filepath.IsAbs(dataHome) {
+		dataHome = filepath.Join(home, ".local/share")
+	}
 	return []string{
 		filepath.Join(home, ".pki/nssdb"),
-		filepath.Join(home, ".local/share/pki/nssdb"),
+		filepath.Join(dataHome, "pki/nssdb"),
 		filepath.Join(home, "snap/chromium/current/.pki/nssdb"), // Snapcraft
 		"/etc/pki/nssdb", // CentOS 7
 	}
 }
 
 func init() {
-	dataHome := os.Getenv("XDG_DATA_HOME")
-	if !filepath.IsAbs(dataHome) {
-		dataHome = filepath.Join(os.Getenv("HOME"), ".local/share")
-	}
-	nssDBs = append(nssDBs, filepath.Join(dataHome, "pki/nssdb"))
-
 	allPaths := append(append([]string{}, nssDBs...), firefoxPaths...)
 	for _, path := range allPaths {
 		if pathExists(path) {
