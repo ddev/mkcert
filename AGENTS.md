@@ -22,6 +22,21 @@ Existing mkcert installations must keep working. Don't change these without an e
 
 - `go vet` reports "possible misuse of unsafe.Pointer" in `truststore_windows.go`. That's an existing false positive in the Windows API calls; don't work around it in unrelated changes.
 
+## Tests
+
+The tests build the `mkcert` binary and run it, so they describe its behavior however the code behind it changes. Each run uses its own `CAROOT` and `TRUST_STORES=none`, so it doesn't touch this machine's trust stores.
+
+`compat_test.go` compares this fork with upstream mkcert v1.4.4: usage text, `-CAROOT`, a CA shared between the two, and the files and certificate fields each writes for the same arguments. Run it with an upstream binary:
+
+```bash
+GOBIN=~/tmp/mkcert-upstream go install filippo.io/mkcert@v1.4.4
+MKCERT_UPSTREAM_BIN=~/tmp/mkcert-upstream/mkcert go test -race ./...
+```
+
+`TestCompatInstall` installs a CA with one tool and uninstalls it with the other. It changes the machine's trust stores and may ask for `sudo`, so it runs only with `MKCERT_TEST_INSTALL=1`. `MKCERT_TEST_STORES` picks the stores, `system` by default. CI runs it on Linux with `system,nss`.
+
+A failing compatibility test means a change in behavior that existing users would notice. Fix the change, or decide on it in an issue first.
+
 ## Pull requests
 
 - Work in a fork and open pull requests against `main`. `main` accepts changes only through pull requests.
