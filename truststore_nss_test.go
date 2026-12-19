@@ -11,6 +11,7 @@ import (
 )
 
 func TestDefaultNSSDBsIncludesChromiumLocalSharePath(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", "")
 	home := filepath.Join("home", "testuser")
 	want := filepath.Join(home, ".local/share/pki/nssdb")
 
@@ -20,6 +21,7 @@ func TestDefaultNSSDBsIncludesChromiumLocalSharePath(t *testing.T) {
 }
 
 func TestForEachNSSProfileFindsChromiumLocalSharePath(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", "")
 	oldNSSDBs := nssDBs
 	oldFirefoxProfiles := FirefoxProfiles
 	t.Cleanup(func() {
