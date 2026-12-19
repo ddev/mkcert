@@ -318,3 +318,18 @@ func TestCompatInstall(t *testing.T) {
 		})
 	}
 }
+
+// TestCompatCAKeyFormats checks a deliberate difference: upstream v1.4.4
+// reads only PKCS#8 CA keys, and this fork also reads PKCS#1 and SEC1 keys
+// (upstream FiloSottile/mkcert#635).
+func TestCompatCAKeyFormats(t *testing.T) {
+	upstream := upstreamBin(t)
+	caroot, work := t.TempDir(), t.TempDir()
+	mustRun(t, forkBin, work, isolated(caroot), "first.test")
+	convertCAKey(t, caroot)
+
+	out, err := run(t, upstream, work, isolated(caroot), "example.test")
+	require.Error(t, err, out)
+	require.Contains(t, out, "failed to read the CA key: unexpected content")
+	mustRun(t, forkBin, work, isolated(caroot), "example.test")
+}
