@@ -115,7 +115,10 @@ func (m *mkcert) uninstallJava() {
 // execKeytool will execute a "keytool" command and if needed re-execute
 // the command with commandWithSudo to work around file permissions.
 func execKeytool(cmd *exec.Cmd) ([]byte, error) {
-	cmd.Env = append(cmd.Env, "JAVA_TOOL_OPTIONS=-Dfile.encoding=UTF-8")
+	// UTF-8 output keeps keytool's messages readable in any locale. Keep the
+	// rest of the environment, including the user's own JAVA_TOOL_OPTIONS.
+	toolOptions := strings.TrimSpace(os.Getenv("JAVA_TOOL_OPTIONS") + " -Dfile.encoding=UTF-8")
+	cmd.Env = append(os.Environ(), "JAVA_TOOL_OPTIONS="+toolOptions)
 	out, err := cmd.CombinedOutput()
 	if err != nil && bytes.Contains(out, []byte("java.io.FileNotFoundException")) && runtime.GOOS != "windows" {
 		origArgs := cmd.Args[1:]
