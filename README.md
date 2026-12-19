@@ -16,9 +16,33 @@ The plan and its discussion are in [ddev/ddev#7460](https://github.com/ddev/ddev
 
 ## Status
 
-- This repository contains upstream's full history. It starts from upstream commit [`1c1dc4e`](https://github.com/FiloSottile/mkcert/commit/1c1dc4ed27ed5936046b6398d39cab4d657a2d8e) (v1.4.4 plus documentation changes). So far this fork has only updated dependencies and tooling; mkcert's behavior is unchanged.
-- No releases have been made from this fork yet. The installation instructions below install upstream mkcert, which behaves the same for now.
+- This repository contains upstream's full history, starting from upstream commit [`1c1dc4e`](https://github.com/FiloSottile/mkcert/commit/1c1dc4ed27ed5936046b6398d39cab4d657a2d8e) (v1.4.4 plus documentation changes).
+- **v1.4.5** is this fork's first release. It behaves like upstream v1.4.4, plus the fixes below. Download it from this repository's [releases](https://github.com/ddev/mkcert/releases).
+- Package managers such as Homebrew, Chocolatey, and Linux distributions still install upstream mkcert, and so do the installation instructions further down. Publishing this fork through them is [ddev/mkcert#11](https://github.com/ddev/mkcert/issues/11).
 - The Go module path is `github.com/ddev/mkcert`.
+
+## Changes from upstream v1.4.4
+
+Most of these come from pull requests submitted upstream, brought in with their authors' commits. [ddev/mkcert#5](https://github.com/ddev/mkcert/issues/5) lists them and the upstream pull requests still under consideration.
+
+Fixes:
+
+- `-install` finds Chromium's NSS database in `$XDG_DATA_HOME/pki/nssdb` (by default `~/.local/share/pki/nssdb`), where Chromium 146 and later create it on Linux.
+- `-install` finds Firefox ESR and Firefox Nightly (Ubuntu's `firefox-trunk`) profiles on Linux.
+- A URL as the first name, such as `mkcert https://example.test/path`, now writes `https___example.test_path.pem` instead of failing.
+- With `JAVA_HOME` set but no `cacerts` keystore, mkcert issues certificates instead of stopping with a `keytool` error.
+- `keytool` runs with UTF-8 output, so its messages are readable in any language.
+
+New:
+
+- FreeBSD support, including release binaries.
+- A `linux/riscv64` release binary.
+
+Deliberate differences, which `compat_test.go` checks:
+
+- `-pkcs12` writes the `.p12` file with mode 0600 instead of 0644, because it holds the private key.
+- `-csr` works together with `-client`.
+- A CA key in PKCS#1 (`BEGIN RSA PRIVATE KEY`) or SEC1 (`BEGIN EC PRIVATE KEY`) format works, not only PKCS#8. This lets mkcert use a CA created by another tool, such as OpenSSL.
 
 ## Compatibility
 
@@ -27,9 +51,9 @@ This fork stays compatible with upstream mkcert, so existing installations keep 
 - The same CA location (`$CAROOT`, or mkcert's default directory on each operating system).
 - The same file names (`rootCA.pem`, `rootCA-key.pem`).
 - The same name for the CA in the trust stores (`mkcert development CA <serial number>`), so either tool can find and remove the other's installation.
-- The same command-line flags and behavior.
+- The same command-line flags and behavior, apart from the deliberate differences above.
 
-A CA created by upstream mkcert works with this fork, and the other way around.
+A CA created by upstream mkcert works with this fork, and the other way around. CI checks this against upstream v1.4.4 on Linux, macOS, and Windows.
 
 ## Contributing
 
@@ -38,7 +62,7 @@ This fork is maintained in public, for everyone who uses mkcert, not only DDEV u
 - Bug reports and fixes for trust stores on current operating systems and browsers have the highest priority.
 - If you opened an issue or pull request upstream that is still relevant, open it here with a link to the upstream one. Upstream pull requests that we merge keep their original author.
 - New features are considered when they fit mkcert's purpose: locally trusted certificates for development. Features that serve a different purpose, such as an ACME server, are out of scope.
-- Automated tests on Linux, macOS, and Windows, including installing the CA into the trust stores, are being added. Pull requests should include tests where they can.
+- CI runs the tests on Linux, macOS, and Windows, compares the results with upstream v1.4.4, and installs and uninstalls the CA in Linux's system and NSS trust stores. Pull requests should include tests where they can; `AGENTS.md` says how to run them.
 
 Problems with HTTPS in DDEV itself belong in [ddev/ddev](https://github.com/ddev/ddev/issues).
 
