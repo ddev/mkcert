@@ -33,7 +33,7 @@ GOBIN=~/tmp/mkcert-upstream go install filippo.io/mkcert@v1.4.4
 MKCERT_UPSTREAM_BIN=~/tmp/mkcert-upstream/mkcert go test -race ./...
 ```
 
-`TestCompatInstall` installs a CA with one tool and uninstalls it with the other. It changes the machine's trust stores and may ask for `sudo`, so it runs only with `MKCERT_TEST_INSTALL=1`. `MKCERT_TEST_STORES` picks the stores, `system` by default. CI runs it on Linux with `system,nss`.
+`TestCompatInstall` installs a CA with one tool and uninstalls it with the other. It changes the machine's trust stores and may ask for `sudo`, so it runs only with `MKCERT_TEST_INSTALL=1`. `MKCERT_TEST_STORES` picks the stores, `system` by default. CI runs it on Linux with `system,nss`. `install_test.go` holds the other tests that need `MKCERT_TEST_INSTALL=1`, such as NSS database locations, which use a temporary `HOME`.
 
 A failing compatibility test means a change in behavior that existing users would notice. Fix the change, or decide on it in an issue first.
 
