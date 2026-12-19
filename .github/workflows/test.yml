@@ -1,4 +1,11 @@
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  # Nightly, so a change in the runners, the browsers' trust stores or
+  # upstream shows up without a push.
+  schedule:
+    - cron: '0 2 * * *'
+  workflow_dispatch:
 name: Test
 env:
   # The upstream release this fork must stay compatible with.
