@@ -267,6 +267,8 @@ func TestECDSA(t *testing.T) {
 func TestPKCS12(t *testing.T) {
 	caroot, work := t.TempDir(), t.TempDir()
 	mustRun(t, forkBin, work, isolated(caroot), "-pkcs12", "example.test", "localhost")
+	// It holds the private key. Upstream v1.4.4 writes it with mode 0644.
+	requireMode(t, filepath.Join(work, "example.test+1.p12"), 0600)
 	data, err := os.ReadFile(filepath.Join(work, "example.test+1.p12"))
 	require.NoError(t, err)
 
