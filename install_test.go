@@ -30,22 +30,43 @@ func requireCertutil(t *testing.T) string {
 	return certutil
 }
 
-// TestInstallChromiumLocalShareNSS checks that -install finds the NSS
-// database that Chromium 146 and later create in ~/.local/share/pki/nssdb
-// when there is no ~/.pki/nssdb.
-func TestInstallChromiumLocalShareNSS(t *testing.T) {
-	certutil := requireCertutil(t)
-	home, caroot, work := t.TempDir(), t.TempDir(), t.TempDir()
-	db := filepath.Join(home, ".local", "share", "pki", "nssdb")
-	require.NoError(t, os.MkdirAll(db, 0700))
-	out, err := exec.Command(certutil, "-d", "sql:"+db, "-N", "--empty-password").CombinedOutput()
+func createNSSDB(t *testing.T, certutil, dir string) {
+	t.Helper()
+	require.NoError(t, os.MkdirAll(dir, 0700))
+	out, err := exec.Command(certutil, "-d", "sql:"+dir, "-N", "--empty-password").CombinedOutput()
 	require.NoError(t, err, string(out))
+}
 
-	env := []string{"HOME=" + home, "CAROOT=" + caroot, "TRUST_STORES=nss"}
-	out = []byte(mustRun(t, forkBin, work, env, "-install"))
-	require.NotContains(t, string(out), "no Firefox and/or Chrome/Chromium security databases found")
+// TestInstallNSSLocations checks that -install finds the NSS database of each
+// browser in its default location, under a temporary HOME.
+func TestInstallNSSLocations(t *testing.T) {
+	certutil := requireCertutil(t)
+	tests := map[string]string{
+		// Chromium 146 and later, when there is no ~/.pki/nssdb.
+		"Chromium in ~/.local/share": ".local/share/pki/nssdb",
+		"Firefox":                    ".mozilla/firefox/test.default",
+		"Firefox ESR":                ".mozilla/firefox-esr/test.default",
+		"Firefox Nightly on Ubuntu":  ".mozilla/firefox-trunk/test.default",
+		"Firefox snap":               "snap/firefox/common/.mozilla/firefox/test.default",
+	}
+	for name, location := range tests {
+		t.Run(name, func(t *testing.T) {
+			home, caroot, work := t.TempDir(), t.TempDir(), t.TempDir()
+			db := filepath.Join(home, filepath.FromSlash(location))
+			createNSSDB(t, certutil, db)
+			if location != ".local/share/pki/nssdb" {
+				// mkcert uses NSS only when it finds a Firefox binary or an NSS
+				// directory. An empty ~/.pki/nssdb is one, but isn't a database.
+				require.NoError(t, os.MkdirAll(filepath.Join(home, ".pki", "nssdb"), 0700))
+			}
 
-	nickname := "mkcert development CA " + readCert(t, filepath.Join(caroot, rootName)).SerialNumber.String()
-	out, err = exec.Command(certutil, "-d", "sql:"+db, "-L", "-n", nickname).CombinedOutput()
-	require.NoError(t, err, "the CA isn't in %s:\n%s", db, out)
+			env := []string{"HOME=" + home, "CAROOT=" + caroot, "TRUST_STORES=nss"}
+			out := mustRun(t, forkBin, work, env, "-install")
+			require.NotContains(t, out, "security databases found", out)
+
+			nickname := "mkcert development CA " + readCert(t, filepath.Join(caroot, rootName)).SerialNumber.String()
+			listed, err := exec.Command(certutil, "-d", "sql:"+db, "-L", "-n", nickname).CombinedOutput()
+			require.NoError(t, err, "the CA isn't in %s:\n%s\n-install said:\n%s", db, listed, out)
+		})
+	}
 }
