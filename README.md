@@ -16,9 +16,9 @@ The plan and its discussion are in [ddev/ddev#7460](https://github.com/ddev/ddev
 
 ## Status
 
-- This repository contains upstream's full history. Its code is currently the same as upstream at commit [`1c1dc4e`](https://github.com/FiloSottile/mkcert/commit/1c1dc4ed27ed5936046b6398d39cab4d657a2d8e) (v1.4.4 plus documentation changes).
-- No releases have been made from this fork yet. The installation instructions below install upstream mkcert, which is the same code for now.
-- The Go module path is still `filippo.io/mkcert`. It will change to `github.com/ddev/mkcert` before the first release from this fork.
+- This repository contains upstream's full history. It starts from upstream commit [`1c1dc4e`](https://github.com/FiloSottile/mkcert/commit/1c1dc4ed27ed5936046b6398d39cab4d657a2d8e) (v1.4.4 plus documentation changes). So far this fork has only updated dependencies and tooling; mkcert's behavior is unchanged.
+- No releases have been made from this fork yet. The installation instructions below install upstream mkcert, which behaves the same for now.
+- The Go module path is `github.com/ddev/mkcert`.
 
 ## Compatibility
 
