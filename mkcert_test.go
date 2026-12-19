@@ -321,6 +321,18 @@ func TestCSR(t *testing.T) {
 		cert := readCert(t, filepath.Join(work, "cn.example.test.pem"))
 		require.Equal(t, []string{"cn.example.test"}, cert.DNSNames)
 	})
+	t.Run("with -client", func(t *testing.T) {
+		caroot, work := t.TempDir(), t.TempDir()
+		writeCSR(t, filepath.Join(work, "req.csr"), &x509.CertificateRequest{
+			Subject:  pkix.Name{CommonName: "csr.example.test"},
+			DNSNames: []string{"csr.example.test"},
+		})
+		mustRun(t, forkBin, work, isolated(caroot), "-client", "-csr", "req.csr")
+		require.Equal(t, []string{"csr.example.test-client.pem", "req.csr"}, listFiles(t, work))
+		cert := readCert(t, filepath.Join(work, "csr.example.test-client.pem"))
+		require.Equal(t, []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth}, cert.ExtKeyUsage)
+		requireChainsTo(t, cert, caroot)
+	})
 }
 
 // defaultCAROOTEnv returns an environment without CAROOT, and the CAROOT

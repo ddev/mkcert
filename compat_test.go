@@ -34,10 +34,23 @@ func upstreamBin(t *testing.T) string {
 	return bin
 }
 
+// usageChanges are this fork's deliberate changes to upstream v1.4.4's usage
+// text, as old and new strings.
+var usageChanges = []struct{ old, new string }{
+	// -csr works with -client (upstream FiloSottile/mkcert#631).
+	{"except -install and -cert-file.", "except -install, -client and -cert-file."},
+}
+
 func TestCompatUsage(t *testing.T) {
 	upstream := upstreamBin(t)
 	for _, args := range [][]string{nil, {"-help"}} {
 		want := mustRun(t, upstream, t.TempDir(), isolated(t.TempDir()), args...)
+		for _, change := range usageChanges {
+			if strings.Join(args, " ") == "-help" {
+				require.Contains(t, want, change.old)
+			}
+			want = strings.ReplaceAll(want, change.old, change.new)
+		}
 		got := mustRun(t, forkBin, t.TempDir(), isolated(t.TempDir()), args...)
 		require.Equal(t, want, got, "mkcert %s", strings.Join(args, " "))
 	}
@@ -216,7 +229,6 @@ func TestCompatOutput(t *testing.T) {
 		{"-cert-file", "both.pem", "-key-file", "both.pem", "example.test"},
 		{"-cert-file", "c.pem", "-key-file", "k.pem", "example.test"},
 		{"-csr", "req.csr"},
-		{"-client", "-csr", "req.csr"},
 	}
 	for _, args := range tests {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
@@ -246,6 +258,26 @@ func TestCompatOutput(t *testing.T) {
 	mustRun(t, forkBin, t.TempDir(), isolated(forkCAroot), "first.test")
 	require.Equal(t, summarize(ca), summarize(readCert(t, filepath.Join(forkCAroot, rootName))))
 	require.Equal(t, listFiles(t, caroot), listFiles(t, forkCAroot))
+}
+
+// TestCompatCSRWithClient checks a deliberate difference: upstream v1.4.4
+// refuses -csr with -client, and this fork accepts it (upstream
+// FiloSottile/mkcert#631).
+func TestCompatCSRWithClient(t *testing.T) {
+	upstream := upstreamBin(t)
+	caroot, work := t.TempDir(), t.TempDir()
+	writeCSR(t, filepath.Join(work, "req.csr"), &x509.CertificateRequest{
+		Subject:  pkix.Name{CommonName: "csr.example.test"},
+		DNSNames: []string{"csr.example.test"},
+	})
+
+	out, err := run(t, upstream, work, isolated(caroot), "-client", "-csr", "req.csr")
+	require.Error(t, err, out)
+	require.Contains(t, out, "can only combine -csr with -install and -cert-file")
+
+	mustRun(t, forkBin, work, isolated(caroot), "-client", "-csr", "req.csr")
+	cert := readCert(t, filepath.Join(work, "csr.example.test-client.pem"))
+	require.Equal(t, []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth}, cert.ExtKeyUsage)
 }
 
 // installEnv returns the environment for the install tests, or skips them.
