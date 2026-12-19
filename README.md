@@ -1,4 +1,56 @@
-# mkcert
+# mkcert (DDEV fork)
+
+This is a fork of [FiloSottile/mkcert](https://github.com/FiloSottile/mkcert), maintained by the [DDEV](https://github.com/ddev/ddev) project.
+
+## Why this fork exists
+
+DDEV uses mkcert for trusted HTTPS on local development sites: it creates a local certificate authority (CA), installs it in the operating system's and browsers' trust stores, and issues certificates for each project. Upstream mkcert's last release was v1.4.4 in April 2022. Since then, changes in operating systems and browsers have gone unaddressed, for example Chromium's new NSS database location on Linux, and many pull requests and issues remain open.
+
+The DDEV project maintains this fork so that it can:
+
+- Fix trust-store support for current operating systems and browsers.
+- Turn mkcert into a Go library that DDEV can call directly, instead of running the `mkcert` binary.
+- Review and merge useful pull requests that were submitted upstream, giving credit to their authors.
+
+The plan and its discussion are in [ddev/ddev#7460](https://github.com/ddev/ddev/issues/7460).
+
+## Status
+
+- This repository contains upstream's full history. Its code is currently the same as upstream at commit [`1c1dc4e`](https://github.com/FiloSottile/mkcert/commit/1c1dc4ed27ed5936046b6398d39cab4d657a2d8e) (v1.4.4 plus documentation changes).
+- No releases have been made from this fork yet. The installation instructions below install upstream mkcert, which is the same code for now.
+- The Go module path is still `filippo.io/mkcert`. It will change to `github.com/ddev/mkcert` before the first release from this fork.
+
+## Compatibility
+
+This fork stays compatible with upstream mkcert, so existing installations keep working:
+
+- The same CA location (`$CAROOT`, or mkcert's default directory on each operating system).
+- The same file names (`rootCA.pem`, `rootCA-key.pem`).
+- The same name for the CA in the trust stores (`mkcert development CA <serial number>`), so either tool can find and remove the other's installation.
+- The same command-line flags and behavior.
+
+A CA created by upstream mkcert works with this fork, and the other way around.
+
+## Contributing
+
+This fork is maintained in public, for everyone who uses mkcert, not only DDEV users. Issues and pull requests are welcome here.
+
+- Bug reports and fixes for trust stores on current operating systems and browsers have the highest priority.
+- If you opened an issue or pull request upstream that is still relevant, open it here with a link to the upstream one. Upstream pull requests that we merge keep their original author.
+- New features are considered when they fit mkcert's purpose: locally trusted certificates for development. Features that serve a different purpose, such as an ACME server, are out of scope.
+- Automated tests on Linux, macOS, and Windows, including installing the CA into the trust stores, are being added. Pull requests should include tests where they can.
+
+Problems with HTTPS in DDEV itself belong in [ddev/ddev](https://github.com/ddev/ddev/issues).
+
+## License and credits
+
+mkcert was written by Filippo Valsorda and [the mkcert authors](AUTHORS), and is distributed under the BSD 3-Clause license in [LICENSE](LICENSE). This fork keeps that license and the original copyright notices. Changes made in this fork are under the same license.
+
+---
+
+The rest of this README is upstream's documentation, which still describes this fork's behavior.
+
+## About mkcert
 
 mkcert is a simple tool for making locally-trusted development certificates. It requires no configuration.
 
