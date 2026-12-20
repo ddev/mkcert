@@ -4,9 +4,9 @@
 #
 # To release, push a tag such as v1.4.7, or run the Release workflow on main
 # in the web UI with the new tag. The workflow builds the binaries with this
-# file, signs the macOS and Windows ones, and attaches them all to a draft
-# release with GitHub's generated notes, using .goreleaser/release.yml. Edit
-# the notes, then publish the draft. Don't publish a release from the
+# file, signs the macOS and Windows ones, attaches them all to a draft
+# release with GitHub's generated notes, using .goreleaser/release.yml, and
+# then publishes it. Edit the notes afterwards. Don't create a release on the
 # Releases page: the workflow expects to create the release itself.
 #
 # Everything but the build is in .goreleaser/common.yml.
