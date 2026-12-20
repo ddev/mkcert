@@ -34,6 +34,11 @@ on:
 # Name each run after its release, such as "Release v1.4.7", in the Actions
 # list: the input tag when started from the web UI, else the pushed tag.
 run-name: Release ${{ inputs.tag || github.ref_name }}
+env:
+  # Tells GoReleaser which tag it is releasing. Without it, GoReleaser picks
+  # one of the tags on the commit, so a release tagged on the same commit as
+  # an earlier prerelease got the prerelease's version (v1.4.7 on v1.4.7-rc3).
+  GORELEASER_CURRENT_TAG: ${{ inputs.tag || github.ref_name }}
 defaults:
   run:
     # Also on the Windows signing runner, which has Git Bash.
