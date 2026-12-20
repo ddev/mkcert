@@ -57,7 +57,7 @@ checksum:
   algorithm: sha256
 
 snapshot:
-  version_template: "{{ .Tag }}-snapshot"
+  version_template: "{{ .Version }}-snapshot"
 
 changelog:
   use: github-native
@@ -66,3 +66,60 @@ release:
   draft: true
   replace_existing_draft: true
   prerelease: auto
+
+# Packages are published only for full releases, not for prereleases or
+# snapshots. Both install the binary as mkcert and take the place of
+# upstream's mkcert package, which installs the same file. They share
+# upstream's CAROOT, so an existing CA keeps working.
+
+# Homebrew: brew install ddev/ddev/ddev-mkcert
+# GoReleaser deprecates brews in favor of homebrew_casks, but this has to be a
+# formula: the ddev formula depends on it, and formulae can't depend on casks.
+brews:
+  - name: ddev-mkcert
+    repository:
+      owner: ddev
+      name: homebrew-ddev
+      token: "{{ .Env.HOMEBREW_TAP_TOKEN }}"
+    directory: Formula
+    homepage: https://github.com/ddev/mkcert
+    description: DDEV's maintained fork of mkcert, for locally-trusted development certificates
+    license: BSD-3-Clause
+    skip_upload: auto
+    commit_author:
+      name: Randy Fay
+      email: randy.fay@ddev.com
+    # Take over bin/mkcert from homebrew-core's mkcert instead of conflicting
+    # with it. Then upgrading a ddev formula that used to depend on mkcert
+    # needs no `brew uninstall mkcert`, and `brew autoremove` removes the
+    # orphaned mkcert later.
+    custom_block: |
+      link_overwrite "bin/mkcert"
+    install: |
+      bin.install Dir["mkcert-*"].first => "mkcert"
+    test: |
+      assert_match version.to_s, shell_output("#{bin}/mkcert -version")
+
+# Arch Linux AUR: yay -S ddev-mkcert-bin
+aurs:
+  - name: ddev-mkcert-bin
+    homepage: https://github.com/ddev/mkcert
+    description: DDEV's maintained fork of mkcert, for locally-trusted development certificates
+    maintainers:
+      - "Randy Fay <randy.fay@ddev.com>"
+      - "Stas Zhuk <stas.zhuk@ddev.com>"
+    license: BSD-3-Clause
+    skip_upload: auto
+    private_key: "{{ .Env.AUR_SSH_PRIVATE_KEY }}"
+    git_url: ssh://aur@aur.archlinux.org/ddev-mkcert-bin.git
+    provides:
+      - mkcert
+    conflicts:
+      - mkcert
+    optdepends:
+      - "nss: Firefox and Chromium trust for mkcert certificates"
+    package: |-
+      install -Dm755 "./${pkgname}_${pkgver}_${CARCH}.binary" "${pkgdir}/usr/bin/mkcert"
+    commit_author:
+      name: Randy Fay
+      email: randy.fay@ddev.com
