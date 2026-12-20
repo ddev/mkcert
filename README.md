@@ -74,6 +74,12 @@ sha256sum -c --ignore-missing SHA256SUMS
 
 Expect `mkcert-v1.4.5-linux-amd64: OK`. On macOS, use `shasum -a 256 -c --ignore-missing SHA256SUMS`.
 
+Releases after v1.4.6 also have a [build provenance attestation](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations) for each binary. It shows that this repository's release workflow built the binary, and from which commit. Check it with the [GitHub CLI](https://cli.github.com/):
+
+```bash
+gh attestation verify mkcert-v1.4.7-linux-amd64 --repo ddev/mkcert
+```
+
 ## Changes from upstream v1.4.4
 
 Most of these come from pull requests submitted upstream, brought in with their authors' commits. [ddev/mkcert#5](https://github.com/ddev/mkcert/issues/5) lists them and the upstream pull requests still under consideration.
