@@ -218,11 +218,13 @@ jobs:
           done
       - name: Verify the signatures and notarization
         run: ./.github/workflows/verify-macos-signatures.sh mkcert-signing/darwin_*/mkcert
+      # Only the binaries: macos_notarize.sh leaves the mkcert.zip it
+      # submitted to Apple next to each one.
       - name: Upload signed macOS binaries
         uses: actions/upload-artifact@v7
         with:
           name: signed-darwin
-          path: mkcert-signing/darwin_*
+          path: mkcert-signing/darwin_*/mkcert
           retention-days: 1
           if-no-files-found: error
 
