@@ -1,8 +1,10 @@
 # GoReleaser builds ddev/mkcert's release binaries and SHA256SUMS.
 #
-# To release, push a tag such as v1.4.6. The release workflow builds the
-# binaries and attaches them to a draft release with GitHub's generated
-# notes. Edit the notes, then publish the draft.
+# To release, push a tag such as v1.4.7, or run the Release workflow on main
+# in the web UI with the new tag. The workflow builds the binaries and
+# attaches them to a draft release with GitHub's generated notes. Edit the
+# notes, then publish the draft. Don't publish a release from the Releases
+# page: the workflow expects to create the release itself.
 #
 # The asset names are an interface: DDEV and other users download
 # mkcert-<tag>-<os>-<arch>[.exe] and SHA256SUMS by URL, so keep them stable.
