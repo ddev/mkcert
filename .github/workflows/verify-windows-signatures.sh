@@ -24,7 +24,9 @@ for f in "$@"; do
     echo "FAIL ${f}: signature missing or invalid"
     echo "${out}" | tail -5
     failed=1
-  elif ! grep -q 'Subject: CN=DDEV Foundation,' <<<"${out}"; then
+  # osslsigncode versions print the subject as "CN=DDEV Foundation, ..." or
+  # "/.../O=DDEV Foundation/CN=DDEV Foundation".
+  elif ! grep -Eq 'Subject: (.*/)?CN=DDEV Foundation(,|$)' <<<"${out}"; then
     echo "FAIL ${f}: not signed by DDEV Foundation"
     failed=1
   elif ! grep -q 'Timestamp time:' <<<"${out}"; then
