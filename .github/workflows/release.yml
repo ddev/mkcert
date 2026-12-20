@@ -18,6 +18,16 @@ jobs:
         uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+      # The same 1Password secrets ddev/ddev's release uses to push to its
+      # Homebrew tap and to the AUR.
+      - name: Load 1Password secrets
+        uses: 1password/load-secrets-action@v5
+        with:
+          export-env: true
+        env:
+          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.PUSH_SERVICE_ACCOUNT_TOKEN }}
+          AUR_SSH_PRIVATE_KEY: "op://push-secrets/AUR_SSH_PRIVATE_KEY/private key?ssh-format=openssh"
+          HOMEBREW_TAP_TOKEN: "op://push-secrets/DDEV_GITHUB_TOKEN/credential"
       - name: GoReleaser
         uses: goreleaser/goreleaser-action@v7
         with:

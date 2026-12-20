@@ -18,8 +18,49 @@ The plan and its discussion are in [ddev/ddev#7460](https://github.com/ddev/ddev
 
 - This repository contains upstream's full history, starting from upstream commit [`1c1dc4e`](https://github.com/FiloSottile/mkcert/commit/1c1dc4ed27ed5936046b6398d39cab4d657a2d8e) (v1.4.4 plus documentation changes).
 - **v1.4.5** is this fork's first release. It behaves like upstream v1.4.4, plus the fixes below. Download it from this repository's [releases](https://github.com/ddev/mkcert/releases).
-- Package managers such as Homebrew, Chocolatey, and Linux distributions still install upstream mkcert, and so do the installation instructions further down. Publishing this fork through them is [ddev/mkcert#11](https://github.com/ddev/mkcert/issues/11).
+- From v1.4.6 on, releases are published to Homebrew as `ddev/ddev/ddev-mkcert` and to the AUR as `ddev-mkcert-bin`. Chocolatey, Scoop, MacPorts, and Linux distributions' own `mkcert` packages still install upstream mkcert ([ddev/mkcert#11](https://github.com/ddev/mkcert/issues/11)).
 - The Go module path is `github.com/ddev/mkcert`.
+
+## Installation
+
+> **Warning**: the `rootCA-key.pem` file that mkcert automatically generates gives complete power to intercept secure requests from your machine. Do not share it.
+
+This fork uses the same CA files as upstream mkcert. If you switch from upstream mkcert, your existing CA and the certificates it issued keep working. Run `mkcert -version` to see which one you have: this fork prints v1.4.5 or later, and upstream prints v1.4.4.
+
+To trust the CA in Firefox, and in Chromium on Linux, mkcert needs `certutil` from NSS: `brew install nss` on macOS, or your Linux distribution's package (`libnss3-tools`, `nss-tools`, `nss`, or `mozilla-nss-tools`).
+
+### Homebrew (macOS and Linux)
+
+```bash
+brew install ddev/ddev/ddev-mkcert
+```
+
+`ddev-mkcert` installs the `mkcert` command. If homebrew-core's `mkcert` is installed, `ddev-mkcert` takes over its `mkcert` link, and you can `brew uninstall mkcert` afterwards.
+
+### Arch Linux
+
+Install [`ddev-mkcert-bin`](https://aur.archlinux.org/packages/ddev-mkcert-bin) from the AUR with your AUR helper, for example `yay -S ddev-mkcert-bin`. It provides `mkcert`, so pacman offers to remove Arch's `mkcert` package.
+
+### Release binaries (Linux, FreeBSD, macOS, Windows)
+
+Download the binary for your system from the [releases](https://github.com/ddev/mkcert/releases), then put it on your `PATH` as `mkcert`, or `mkcert.exe` on Windows. For example, on Linux:
+
+```bash
+curl -fsSLO https://github.com/ddev/mkcert/releases/download/v1.4.5/mkcert-v1.4.5-linux-amd64
+chmod +x mkcert-v1.4.5-linux-amd64
+sudo mv mkcert-v1.4.5-linux-amd64 /usr/local/bin/mkcert
+```
+
+On FreeBSD, system trust uses `certctl rehash`. Run `mkcert -install` as your normal user, with `sudo` available for the system-store changes. The FreeBSD Firefox package already depends on `nss`, which provides `certutil`.
+
+On Windows, if you run into permission problems, run `mkcert` as an Administrator.
+
+### Building from source
+
+```bash
+git clone https://github.com/ddev/mkcert && cd mkcert
+go build -ldflags "-X main.Version=$(git describe --tags)"
+```
 
 ### Verifying a download
 
@@ -114,91 +155,6 @@ The certificate is at "./example.com+5.pem" and the key at "./example.com+5-key.
 Using certificates from real certificate authorities (CAs) for development can be dangerous or impossible (for hosts like `example.test`, `localhost` or `127.0.0.1`), but self-signed certificates cause trust errors. Managing your own CA is the best solution, but usually involves arcane commands, specialized knowledge and manual steps.
 
 mkcert automatically creates and installs a local CA in the system root store, and generates locally-trusted certificates. mkcert does not automatically configure servers to use the certificates, though, that's up to you.
-
-## Installation
-
-> **Warning**: the `rootCA-key.pem` file that mkcert automatically generates gives complete power to intercept secure requests from your machine. Do not share it.
-
-### macOS
-
-On macOS, use [Homebrew](https://brew.sh/)
-
-```
-brew install mkcert
-brew install nss # if you use Firefox
-```
-
-or [MacPorts](https://www.macports.org/).
-
-```
-sudo port selfupdate
-sudo port install mkcert
-sudo port install nss # if you use Firefox
-```
-
-### Linux
-
-On Linux, first install `certutil`.
-
-```
-sudo apt install libnss3-tools
-    -or-
-sudo yum install nss-tools
-    -or-
-sudo pacman -S nss
-    -or-
-sudo zypper install mozilla-nss-tools
-```
-
-Then you can install using [Homebrew on Linux](https://docs.brew.sh/Homebrew-on-Linux)
-
-```
-brew install mkcert
-```
-
-or build from source (requires Go 1.13+)
-
-```
-git clone https://github.com/FiloSottile/mkcert && cd mkcert
-go build -ldflags "-X main.Version=$(git describe --tags)"
-```
-
-or use [the pre-built binaries](https://github.com/FiloSottile/mkcert/releases).
-
-```
-curl -JLO "https://dl.filippo.io/mkcert/latest?for=linux/amd64"
-chmod +x mkcert-v*-linux-amd64
-sudo cp mkcert-v*-linux-amd64 /usr/local/bin/mkcert
-```
-
-For Arch Linux users, [`mkcert`](https://archlinux.org/packages/extra/x86_64/mkcert/) is available on the official Arch Linux repository.
-
-```
-sudo pacman -Syu mkcert
-```
-
-### FreeBSD
-
-Build from source as above. System trust uses `certctl rehash`; run `mkcert -install` as your normal user with `sudo` available for the system-store changes. The FreeBSD Firefox package already depends on `nss`, which provides `certutil`.
-
-### Windows
-
-On Windows, use [Chocolatey](https://chocolatey.org)
-
-```
-choco install mkcert
-```
-
-or use Scoop
-
-```
-scoop bucket add extras
-scoop install mkcert
-```
-
-or build from source (requires Go 1.10+), or use [the pre-built binaries](https://github.com/FiloSottile/mkcert/releases).
-
-If you're running into permission problems try running `mkcert` as an Administrator.
 
 ## Supported root stores
 
