@@ -1,9 +1,25 @@
 name: Release
-# Two ways to start a release, with the same result: a draft release with the
-# binaries and SHA256SUMS, and the Homebrew formula and AUR package published.
+# Two ways to start a release, with the same result: a draft release with
+# signed binaries and SHA256SUMS, and the Homebrew formula and AUR package
+# published.
 # - Push a tag such as v1.4.7.
 # - In the web UI: Actions, Release, Run workflow, on main, with the new tag.
 #   The workflow creates the tag on main's latest commit.
+#
+# The jobs:
+# 1. build: builds every binary with GoReleaser and hands the macOS and
+#    Windows ones to the signing jobs.
+# 2. sign-windows: signs the Windows binaries with signtool on the
+#    self-hosted runner that holds DDEV's code-signing token.
+# 3. sign-macos: signs the macOS binaries with DDEV's Developer ID and
+#    notarizes them with Apple.
+# 4. release: checks the Windows signatures, then publishes the draft
+#    release, the Homebrew formula and the AUR package with
+#    .goreleaser/release.yml, from the build job's binaries with the macOS
+#    and Windows ones signed. Nothing is compiled twice.
+#
+# GoReleaser Pro does the build and the release; its license key comes from
+# 1Password, as in ddev/ddev.
 on:
   push:
     tags:
@@ -14,14 +30,18 @@ on:
         description: "New tag to create on main and release, such as v1.4.7"
         required: true
         type: string
+defaults:
+  run:
+    # Also on the Windows signing runner, which has Git Bash.
+    shell: bash
 permissions:
   contents: write
   # For the build provenance attestations
   id-token: write
   attestations: write
 jobs:
-  release:
-    name: Build and attach to a draft release
+  build:
+    name: Build the binaries to sign
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -57,6 +77,188 @@ jobs:
         uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+      - name: Load the GoReleaser Pro license key
+        uses: 1password/load-secrets-action@v5
+        with:
+          export-env: true
+        env:
+          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.PUSH_SERVICE_ACCOUNT_TOKEN }}
+          GORELEASER_KEY: "op://push-secrets/GORELEASER_KEY/credential"
+      - name: GoReleaser build
+        uses: goreleaser/goreleaser-action@v7
+        with:
+          distribution: goreleaser-pro
+          version: "~> v2"
+          args: build --clean
+      - name: Lay out the binaries
+        run: ./.github/workflows/layout-binaries.sh dist unsigned
+      - name: Upload Linux and FreeBSD binaries
+        uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-other
+          path: |
+            unsigned/linux_*
+            unsigned/freebsd_*
+          retention-days: 1
+          if-no-files-found: error
+      - name: Upload macOS binaries
+        uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-darwin
+          path: unsigned/darwin_*
+          retention-days: 1
+          if-no-files-found: error
+      - name: Upload Windows binaries
+        uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-windows
+          path: unsigned/windows_*
+          retention-days: 1
+          if-no-files-found: error
+
+  # This self-hosted runner holds the code-signing token. As in ddev/ddev, it
+  # does no checkout and runs no repository code: it downloads executables,
+  # runs signtool, and uploads them again. Keep it that way.
+  sign-windows:
+    name: Sign the Windows binaries
+    runs-on: [self-hosted, windows-signer]
+    needs: build
+    env:
+      SIGNTOOL_TSAS: http://timestamp.digicert.com http://timestamp.sectigo.com http://timestamp.globalsign.com/tsa/r6advanced1
+    steps:
+      # The runner is persistent, so clear leftovers from a previous run.
+      - name: Clear stale workspace
+        run: rm -rf mkcert-signing
+      - uses: actions/download-artifact@v8
+        with:
+          name: unsigned-windows
+          path: mkcert-signing
+      - name: Sign
+        run: |
+          set -eu -o pipefail
+          # Without an RFC 3161 timestamp the signature expires with the
+          # certificate. signtool doesn't retry a failed TSA request, so fall
+          # back to the next server; never sign without a timestamp.
+          sign() {
+            for tsa in ${SIGNTOOL_TSAS}; do
+              if signtool sign -fd SHA256 -tr "${tsa}" -td SHA256 "$@"; then return 0; fi
+              echo "signtool sign with timestamp server ${tsa} failed, trying the next one"
+              sleep 10
+            done
+            return 1
+          }
+          sign mkcert-signing/windows_amd64/mkcert.exe mkcert-signing/windows_arm64/mkcert.exe
+      - name: Verify the signatures
+        run: |
+          set -eu -o pipefail
+          for arch in amd64 arm64; do
+            # -tw exits nonzero when the signature has no timestamp.
+            signtool verify -pa -tw "mkcert-signing/windows_${arch}/mkcert.exe"
+          done
+      - name: Upload signed Windows binaries
+        uses: actions/upload-artifact@v7
+        with:
+          name: signed-windows
+          path: mkcert-signing/windows_*
+          retention-days: 1
+          if-no-files-found: error
+
+  sign-macos:
+    name: Sign and notarize the macOS binaries
+    runs-on: macos-latest
+    needs: build
+    steps:
+      - name: Load the notarization password
+        uses: 1password/load-secrets-action@v5
+        with:
+          export-env: true
+        env:
+          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.PUSH_SERVICE_ACCOUNT_TOKEN }}
+          DDEV_MACOS_APP_PASSWORD: "op://push-secrets/DDEV_MACOS_APP_PASSWORD/credential"
+      - name: Install 1Password CLI
+        uses: 1password/install-cli-action@v4
+      - name: Load the signing-certificate password
+        uses: 1password/load-secrets-action@v5
+        with:
+          export-env: true
+        env:
+          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.DDEV_SIGNING_SERVICE_ACCOUNT_TOKEN }}
+          DDEV_MACOS_SIGNING_PASSWORD: "op://ddev-signing/2prggopnzml4kqotzzs3dgcsr4/certificate_password"
+      - name: Install signing tools' dependencies
+        run: |
+          # The macos-latest image pre-taps aws/tap, which Homebrew flags as
+          # untrusted on every invocation. It isn't used, so remove it.
+          brew untap aws/tap || true
+          brew install gnu-getopt
+      - name: Checkout repository
+        uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: unsigned-darwin
+          path: mkcert-signing
+      - name: Sign and notarize
+        env:
+          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.DDEV_SIGNING_SERVICE_ACCOUNT_TOKEN }}
+        run: |
+          set -o errexit -o pipefail
+          if [ -z "${DDEV_MACOS_SIGNING_PASSWORD}" ]; then echo "DDEV_MACOS_SIGNING_PASSWORD is empty"; exit 1; fi
+          if [ -z "${DDEV_MACOS_APP_PASSWORD}" ]; then echo "DDEV_MACOS_APP_PASSWORD is empty"; exit 1; fi
+          cert_dir=$(mktemp -d "${TMPDIR:-/tmp}/ddev-signing-cert.XXXXXXXX")
+          trap 'rm -rf "${cert_dir}"' EXIT
+          cert_file="${cert_dir}/ddev-developer-id-2026.p12"
+          op read --out-file "${cert_file}" "op://ddev-signing/2prggopnzml4kqotzzs3dgcsr4/ddev-developer-id-2026.p12"
+          chmod 600 "${cert_file}"
+          signing_tools_url="https://raw.githubusercontent.com/ddev/signing_tools/main"
+          cert_name="Developer ID Application: DDEV Foundation (9HQ298V2BW)"
+          for item in mkcert-signing/darwin_*/mkcert; do
+            chmod +x "${item}"
+            echo "Signing and notarizing ${item} ..."
+            curl -sSL -f "${signing_tools_url}/macos_sign.sh" | bash -s - --signing-password="${DDEV_MACOS_SIGNING_PASSWORD}" --cert-file="${cert_file}" --cert-name="${cert_name}" --target-binary="${item}"
+            curl -sSL -f "${signing_tools_url}/macos_notarize.sh" | bash -s - --app-specific-password="${DDEV_MACOS_APP_PASSWORD}" --apple-id=notarizer@ddev.com --team-id=9HQ298V2BW --primary-bundle-id=com.ddev.mkcert --target-binary="${item}"
+          done
+      - name: Verify the signatures and notarization
+        run: ./.github/workflows/verify-macos-signatures.sh mkcert-signing/darwin_*/mkcert
+      - name: Upload signed macOS binaries
+        uses: actions/upload-artifact@v7
+        with:
+          name: signed-darwin
+          path: mkcert-signing/darwin_*
+          retention-days: 1
+          if-no-files-found: error
+
+  release:
+    name: Attach to a draft release and publish packages
+    runs-on: ubuntu-latest
+    needs: [sign-windows, sign-macos]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      # Outside the checkout: GoReleaser refuses to release from a checkout
+      # with untracked files.
+      - name: Download the signed binaries
+        uses: actions/download-artifact@v8
+        with:
+          pattern: signed-*
+          path: ${{ runner.temp }}/prebuilt
+          merge-multiple: true
+      - name: Download the Linux and FreeBSD binaries
+        uses: actions/download-artifact@v8
+        with:
+          name: unsigned-other
+          path: ${{ runner.temp }}/prebuilt
+      - name: Verify the Windows signatures
+        run: |
+          set -eu -o pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq osslsigncode
+          find "${RUNNER_TEMP}/prebuilt" -type f | sort
+          ./.github/workflows/verify-windows-signatures.sh "${RUNNER_TEMP}"/prebuilt/windows_*/mkcert.exe
       # The same 1Password secrets ddev/ddev's release uses to push to its
       # Homebrew tap and to the AUR.
       - name: Load 1Password secrets
@@ -67,14 +269,18 @@ jobs:
           OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.PUSH_SERVICE_ACCOUNT_TOKEN }}
           AUR_SSH_PRIVATE_KEY: "op://push-secrets/AUR_SSH_PRIVATE_KEY/private key?ssh-format=openssh"
           HOMEBREW_TAP_TOKEN: "op://push-secrets/DDEV_GITHUB_TOKEN/credential"
+          GORELEASER_KEY: "op://push-secrets/GORELEASER_KEY/credential"
+      # Releases the binaries the build job compiled, with the macOS and
+      # Windows ones signed, instead of compiling again.
       - name: GoReleaser
         uses: goreleaser/goreleaser-action@v7
         with:
-          distribution: goreleaser
+          distribution: goreleaser-pro
           version: "~> v2"
-          args: release --clean
+          args: release --clean --config .goreleaser/release.yml
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          PREBUILT_DIR: ${{ runner.temp }}/prebuilt
       # Lets anyone check that a downloaded binary was built by this workflow
       # from this repository: gh attestation verify <file> --repo ddev/mkcert
       - name: Attest build provenance
