@@ -74,8 +74,11 @@ jobs:
         run: go test -race -v -run 'Install' ./...
 
   release-snapshot:
-    # Builds a release without publishing it, so a change to .goreleaser.yml
-    # can't rename the assets that DDEV and others download by URL.
+    # Builds a release without publishing it, so a change to the GoReleaser
+    # configs can't rename the assets that DDEV and others download by URL.
+    # Then releases those binaries again with .goreleaser/release.yml, as the
+    # release workflow does after signing, so the two configs can't drift.
+    # GoReleaser Pro runs snapshots without a license key.
     name: GoReleaser snapshot
     runs-on: ubuntu-latest
     steps:
@@ -90,8 +93,20 @@ jobs:
       - name: GoReleaser snapshot
         uses: goreleaser/goreleaser-action@v7
         with:
-          distribution: goreleaser
+          distribution: goreleaser-pro
           version: "~> v2"
           args: release --snapshot --clean
       - name: Check the asset names and version
+        run: ./.github/workflows/check-release-assets.sh dist
+      - name: Lay out the binaries as the release workflow does
+        run: ./.github/workflows/layout-binaries.sh dist "${RUNNER_TEMP}/prebuilt"
+      - name: GoReleaser snapshot from the prebuilt binaries
+        uses: goreleaser/goreleaser-action@v7
+        with:
+          distribution: goreleaser-pro
+          version: "~> v2"
+          args: release --snapshot --clean --config .goreleaser/release.yml
+        env:
+          PREBUILT_DIR: ${{ runner.temp }}/prebuilt
+      - name: Check the prebuilt release
         run: ./.github/workflows/check-release-assets.sh dist

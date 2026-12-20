@@ -74,6 +74,8 @@ sha256sum -c --ignore-missing SHA256SUMS
 
 Expect `mkcert-v1.4.5-linux-amd64: OK`. On macOS, use `shasum -a 256 -c --ignore-missing SHA256SUMS`.
 
+Releases after v1.4.6 are code-signed. The macOS binaries are signed with the DDEV Foundation's Developer ID and notarized by Apple, and the Windows binaries carry the DDEV Foundation's Authenticode signature.
+
 Releases after v1.4.6 also have a [build provenance attestation](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations) for each binary. It shows that this repository's release workflow built the binary, and from which commit. Check it with the [GitHub CLI](https://cli.github.com/):
 
 ```bash

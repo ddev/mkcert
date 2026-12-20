@@ -1,0 +1,4 @@
+self-hosted-runner:
+  # DDEV's Windows code-signing runner, used by release.yml
+  labels:
+    - windows-signer
