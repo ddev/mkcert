@@ -1,0 +1,68 @@
+# GoReleaser builds ddev/mkcert's release binaries and SHA256SUMS.
+#
+# To release, push a tag such as v1.4.6. The release workflow builds the
+# binaries and attaches them to a draft release with GitHub's generated
+# notes. Edit the notes, then publish the draft.
+#
+# The asset names are an interface: DDEV and other users download
+# mkcert-<tag>-<os>-<arch>[.exe] and SHA256SUMS by URL, so keep them stable.
+version: 2
+
+project_name: mkcert
+
+before:
+  hooks:
+    - go mod verify
+
+builds:
+  - id: mkcert
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -X main.Version={{ .Tag }}
+    goos:
+      - darwin
+      - freebsd
+      - linux
+      - windows
+    goarch:
+      - amd64
+      - arm
+      - arm64
+      - riscv64
+    goarm:
+      - "6"
+    ignore:
+      - goos: darwin
+        goarch: arm
+      - goos: darwin
+        goarch: riscv64
+      - goos: freebsd
+        goarch: arm
+      - goos: freebsd
+        goarch: riscv64
+      - goos: windows
+        goarch: arm
+      - goos: windows
+        goarch: riscv64
+
+archives:
+  - formats: [binary]
+    name_template: "mkcert-{{ .Tag }}-{{ .Os }}-{{ .Arch }}"
+
+checksum:
+  name_template: SHA256SUMS
+  algorithm: sha256
+
+snapshot:
+  version_template: "{{ .Tag }}-snapshot"
+
+changelog:
+  use: github-native
+
+release:
+  draft: true
+  replace_existing_draft: true
+  prerelease: auto

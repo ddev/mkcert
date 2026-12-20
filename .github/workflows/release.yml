@@ -1,33 +1,28 @@
+name: Release
 on:
-  release:
-    types: [published]
-name: Upload Release Asset
+  push:
+    tags:
+      - "v*"
 permissions:
   contents: write
 jobs:
   release:
-    name: Upload Release Asset
+    name: Build and attach to a draft release
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - name: Install Go
         uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - name: Build binaries
-        run: |
-          CGO_ENABLED=0 GOOS=freebsd GOARCH=amd64 go build -o "mkcert-$(git describe --tags)-freebsd-amd64" -ldflags "-X main.Version=$(git describe --tags)"
-          CGO_ENABLED=0 GOOS=freebsd GOARCH=arm64 go build -o "mkcert-$(git describe --tags)-freebsd-arm64" -ldflags "-X main.Version=$(git describe --tags)"
-          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o "mkcert-$(git describe --tags)-linux-amd64" -ldflags "-X main.Version=$(git describe --tags)"
-          CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=6 go build -o "mkcert-$(git describe --tags)-linux-arm" -ldflags "-X main.Version=$(git describe --tags)"
-          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o "mkcert-$(git describe --tags)-linux-arm64" -ldflags "-X main.Version=$(git describe --tags)"
-          CGO_ENABLED=0 GOOS=linux GOARCH=riscv64 go build -o "mkcert-$(git describe --tags)-linux-riscv64" -ldflags "-X main.Version=$(git describe --tags)"
-          CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -o "mkcert-$(git describe --tags)-darwin-amd64" -ldflags "-X main.Version=$(git describe --tags)"
-          CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -o "mkcert-$(git describe --tags)-darwin-arm64" -ldflags "-X main.Version=$(git describe --tags)"
-          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -o "mkcert-$(git describe --tags)-windows-amd64.exe" -ldflags "-X main.Version=$(git describe --tags)"
-          CGO_ENABLED=0 GOOS=windows GOARCH=arm64 go build -o "mkcert-$(git describe --tags)-windows-arm64.exe" -ldflags "-X main.Version=$(git describe --tags)"
-      - name: Upload release artifacts
+      - name: GoReleaser
+        uses: goreleaser/goreleaser-action@v7
+        with:
+          distribution: goreleaser
+          version: "~> v2"
+          args: release --clean
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" mkcert-* --repo "$GITHUB_REPOSITORY"
+          GITHUB_TOKEN: ${{ github.token }}

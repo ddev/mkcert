@@ -21,6 +21,18 @@ The plan and its discussion are in [ddev/ddev#7460](https://github.com/ddev/ddev
 - Package managers such as Homebrew, Chocolatey, and Linux distributions still install upstream mkcert, and so do the installation instructions further down. Publishing this fork through them is [ddev/mkcert#11](https://github.com/ddev/mkcert/issues/11).
 - The Go module path is `github.com/ddev/mkcert`.
 
+### Verifying a download
+
+Each release includes a `SHA256SUMS` file. Download it next to the binary, then check the binary against it:
+
+```bash
+curl -fsSLO https://github.com/ddev/mkcert/releases/download/v1.4.5/mkcert-v1.4.5-linux-amd64
+curl -fsSLO https://github.com/ddev/mkcert/releases/download/v1.4.5/SHA256SUMS
+sha256sum -c --ignore-missing SHA256SUMS
+```
+
+Expect `mkcert-v1.4.5-linux-amd64: OK`. On macOS, use `shasum -a 256 -c --ignore-missing SHA256SUMS`.
+
 ## Changes from upstream v1.4.4
 
 Most of these come from pull requests submitted upstream, brought in with their authors' commits. [ddev/mkcert#5](https://github.com/ddev/mkcert/issues/5) lists them and the upstream pull requests still under consideration.
