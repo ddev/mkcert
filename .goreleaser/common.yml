@@ -85,8 +85,14 @@ aurs:
       - mkcert
     optdepends:
       - "nss: Firefox and Chromium trust for mkcert certificates"
+    # Arch packages must install a BSD license, which names its copyright
+    # holders. The package's only download is the binary, so the LICENSE
+    # file goes into the PKGBUILD on one line, with \n for its line breaks,
+    # because GoReleaser indents every line of this script. That works
+    # because LICENSE has no single quote or backslash.
     package: |-
       install -Dm755 "./${pkgname}_${pkgver}_${CARCH}.binary" "${pkgdir}/usr/bin/mkcert"
+      printf '%b\n' '{{ replace (readFile "LICENSE") "\n" "\\n" }}' | install -Dm644 /dev/stdin "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
     commit_author:
       name: Randy Fay
       email: randy.fay@ddev.com
