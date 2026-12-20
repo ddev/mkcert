@@ -72,3 +72,26 @@ jobs:
           MKCERT_TEST_INSTALL: "1"
           MKCERT_TEST_STORES: system,nss
         run: go test -race -v -run 'Install' ./...
+
+  release-snapshot:
+    # Builds a release without publishing it, so a change to .goreleaser.yml
+    # can't rename the assets that DDEV and others download by URL.
+    name: GoReleaser snapshot
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: GoReleaser snapshot
+        uses: goreleaser/goreleaser-action@v7
+        with:
+          distribution: goreleaser
+          version: "~> v2"
+          args: release --snapshot --clean
+      - name: Check the asset names and version
+        run: ./.github/workflows/check-release-assets.sh dist
