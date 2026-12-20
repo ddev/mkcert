@@ -5,6 +5,9 @@ on:
       - "v*"
 permissions:
   contents: write
+  # For the build provenance attestations
+  id-token: write
+  attestations: write
 jobs:
   release:
     name: Build and attach to a draft release
@@ -36,3 +39,9 @@ jobs:
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ github.token }}
+      # Lets anyone check that a downloaded binary was built by this workflow
+      # from this repository: gh attestation verify <file> --repo ddev/mkcert
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-checksums: dist/SHA256SUMS
