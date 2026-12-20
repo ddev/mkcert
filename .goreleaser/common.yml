@@ -28,6 +28,8 @@ changelog:
   use: github-native
 
 release:
+  # A draft first, because immutable releases accept no new assets once
+  # published. The release workflow publishes it after its last check.
   draft: true
   replace_existing_draft: true
   prerelease: auto

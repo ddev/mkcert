@@ -1,7 +1,7 @@
 name: Release
-# Two ways to start a release, with the same result: a draft release with
-# signed binaries and SHA256SUMS, and the Homebrew formula and AUR package
-# published.
+# Two ways to start a release, with the same result: a published release
+# with signed binaries and SHA256SUMS, and the Homebrew formula and AUR
+# package published. Edit the release's generated notes afterwards.
 # - Push a tag such as v1.4.7.
 # - In the web UI: Actions, Release, Run workflow, on main, with the new tag.
 #   The workflow creates the tag on main's latest commit.
@@ -13,10 +13,11 @@ name: Release
 #    self-hosted runner that holds DDEV's code-signing token.
 # 3. sign-macos: signs the macOS binaries with DDEV's Developer ID and
 #    notarizes them with Apple.
-# 4. release: checks the Windows signatures, then publishes the draft
-#    release, the Homebrew formula and the AUR package with
+# 4. release: checks the Windows signatures, then creates a draft release
+#    and publishes the Homebrew formula and the AUR package with
 #    .goreleaser/release.yml, from the build job's binaries with the macOS
-#    and Windows ones signed. Nothing is compiled twice.
+#    and Windows ones signed. Nothing is compiled twice. Last, it publishes
+#    the draft.
 #
 # GoReleaser Pro does the build and the release; its license key comes from
 # 1Password, as in ddev/ddev.
@@ -289,3 +290,17 @@ jobs:
         uses: actions/attest-build-provenance@v4
         with:
           subject-checksums: dist/SHA256SUMS
+      # Publishes the draft as the last step, so a release can't be left
+      # unpublished by mistake, and the Homebrew formula and AUR package,
+      # which point at its downloads, work right away. It runs only if every
+      # earlier step passed, including the signature checks; a failed run
+      # leaves just a draft. Edit the generated notes after publishing:
+      # immutable releases lock the tag and assets, not the notes.
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu -o pipefail
+          tag=$(jq -r .tag dist/metadata.json)
+          gh release edit "${tag}" --repo "${GITHUB_REPOSITORY}" --draft=false
+          gh release view "${tag}" --repo "${GITHUB_REPOSITORY}" --json url,isDraft,isPrerelease
