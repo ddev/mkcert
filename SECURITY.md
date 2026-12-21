@@ -23,9 +23,8 @@ Examples include mkcert exposing the CA private key, installing a CA without a
 request to install it, or changing trust entries for an unrelated CA. The
 requested installation of a local CA and the trust it grants are expected.
 
-For reports specific to the original FiloSottile release, follow its
-[upstream security policy][upstream]. If you're unsure whether the DDEV fork is
-affected, report it privately and describe the potential impact.
+If you're unsure whether the DDEV fork is affected, report it privately and
+describe the potential impact.
 
 ## Reporting a vulnerability
 
@@ -38,5 +37,4 @@ what happened, and the security impact. Redact private keys, credentials, and
 private project data.
 
 [acme]: https://docs.ddev.com/en/latest/users/extend/custom-tls-certificates/#lets-encrypt-certificates-for-local-projects-with-your-own-domain
-[upstream]: https://filippo.io/maintenance#security
 [report]: https://github.com/ddev/mkcert/security/policy
