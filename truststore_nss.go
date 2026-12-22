@@ -163,7 +163,7 @@ func (m *mkcert) installNSS() bool {
 		for _, dir := range failed {
 			log.Printf(" - %s", dir)
 		}
-		log.Fatal(`Check each one with "certutil -L -d <folder>", then run "mkcert -install" again 👈`)
+		log.Fatal(`Fix the certutil errors above, then run "mkcert -install" again 👈`)
 	}
 	if !m.checkNSS() {
 		log.Printf("Installing in %s failed. Please report the issue with details about your environment at https://github.com/FiloSottile/mkcert/issues/new 👎", NSSBrowsers)

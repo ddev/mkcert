@@ -175,25 +175,35 @@ func TestInstallNSSSnapBothFolders(t *testing.T) {
 	}
 }
 
-// TestInstallNSSCorruptDatabase checks that a database certutil can't write to
-// doesn't keep the CA out of the databases after it.
-func TestInstallNSSCorruptDatabase(t *testing.T) {
+// TestInstallNSSFailedDatabases checks that databases certutil can't write to
+// don't keep the CA out of the databases after them.
+func TestInstallNSSFailedDatabases(t *testing.T) {
 	certutil := requireCertutil(t)
 	home, caroot := t.TempDir(), t.TempDir()
 	// mkcert checks them in this order.
 	first := filepath.Join(home, ".pki", "nssdb")
 	corrupt := filepath.Join(home, ".local", "share", "pki", "nssdb")
+	locked := filepath.Join(home, ".mozilla", "firefox", "a.password")
 	last := filepath.Join(home, ".mozilla", "firefox", "test.default")
 	for _, db := range []string{first, corrupt, last} {
 		createNSSDB(t, certutil, db)
 	}
 	require.NoError(t, os.WriteFile(filepath.Join(corrupt, "cert9.db"), []byte("not a database"), 0600))
+	passwordFile := filepath.Join(t.TempDir(), "password")
+	require.NoError(t, os.WriteFile(passwordFile, []byte("secret\n"), 0600))
+	require.NoError(t, os.MkdirAll(locked, 0700))
+	created, err := exec.Command(certutil, "-N", "-d", "sql:"+locked, "-f", passwordFile).CombinedOutput()
+	require.NoError(t, err, string(created))
 
 	out, err := run(t, forkBin, t.TempDir(), nssEnv(home, caroot), "-install")
 	require.Error(t, err, out)
 	require.Contains(t, out, "isn't installed in these")
 	require.Contains(t, out, " - "+corrupt+"\n")
+	require.Contains(t, out, " - "+locked+"\n")
 	require.NotContains(t, out, " - "+first+"\n")
+	require.NotContains(t, out, " - "+last+"\n")
+	require.Contains(t, out, "SEC_ERROR_TOKEN_NOT_LOGGED_IN")
+	require.Contains(t, out, "Fix the certutil errors above")
 
 	for _, db := range []string{first, last} {
 		listed, err := exec.Command(certutil, "-d", "sql:"+db, "-L", "-n", caNickname(t, caroot)).CombinedOutput()
