@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 )
 
@@ -34,17 +35,47 @@ var (
 )
 
 func defaultNSSDBs(home string) []string {
-	// Chromium 146 and later create theirs in $XDG_DATA_HOME/pki/nssdb.
-	dataHome := os.Getenv("XDG_DATA_HOME")
-	if !filepath.IsAbs(dataHome) {
-		dataHome = filepath.Join(home, ".local/share")
-	}
-	return []string{
+	dbs := []string{
 		filepath.Join(home, ".pki/nssdb"),
-		filepath.Join(dataHome, "pki/nssdb"),
-		filepath.Join(home, "snap/chromium/current/.pki/nssdb"), // Snapcraft
-		"/etc/pki/nssdb", // CentOS 7
+		// Chromium 146 and later create theirs in $XDG_DATA_HOME/pki/nssdb.
+		filepath.Join(xdgDir("XDG_DATA_HOME", filepath.Join(home, ".local/share")), "pki/nssdb"),
 	}
+	dbs = append(dbs, snapNSSDBs(home, "chromium")...)
+	dbs = append(dbs, "/etc/pki/nssdb") // CentOS 7
+	for _, s := range oldNSSSnaps {
+		dbs = append(dbs, snapNSSDBs(home, s.snap)...)
+	}
+	return dbs
+}
+
+// oldNSSSnaps are the browser snaps that ship an NSS too old to trust an entry
+// written by a current certutil. certutil itself can't detect this.
+// See https://github.com/ddev/mkcert/issues/31.
+var oldNSSSnaps = []struct{ snap, browser string }{
+	{"brave", "Brave"},
+	{"opera", "Opera"},
+	{"vivaldi", "Vivaldi"},
+}
+
+// snapNSSDBs returns the databases of a Chromium-based snap. Chromium 146 and
+// later create theirs in .local/share/pki/nssdb, but keep using .pki/nssdb if
+// it already exists.
+func snapNSSDBs(home, snap string) []string {
+	current := filepath.Join(home, "snap", snap, "current")
+	return []string{
+		filepath.Join(current, ".pki/nssdb"),
+		filepath.Join(current, ".local/share/pki/nssdb"),
+	}
+}
+
+// xdgDir returns the directory in the environment variable env, or fallback if
+// it's unset or relative, which the XDG Base Directory Specification says to
+// ignore.
+func xdgDir(env, fallback string) string {
+	if dir := os.Getenv(env); filepath.IsAbs(dir) {
+		return dir
+	}
+	return fallback
 }
 
 func init() {
@@ -54,6 +85,10 @@ func init() {
 			hasNSS = true
 			break
 		}
+	}
+	if !hasNSS {
+		// Browsers from Flatpak have no binary in firefoxPaths.
+		hasNSS = new(mkcert).forEachNSSProfile(func(string) {}) > 0
 	}
 
 	switch runtime.GOOS {
@@ -87,8 +122,7 @@ func (m *mkcert) checkNSS() bool {
 	}
 	success := true
 	if m.forEachNSSProfile(func(profile string) {
-		err := exec.Command(certutilPath, "-V", "-d", profile, "-u", "L", "-n", m.caUniqueName()).Run()
-		if err != nil {
+		if !m.checkNSSProfile(profile) {
 			success = false
 		}
 	}) == 0 {
@@ -97,27 +131,55 @@ func (m *mkcert) checkNSS() bool {
 	return success
 }
 
+func (m *mkcert) checkNSSProfile(profile string) bool {
+	return exec.Command(certutilPath, "-V", "-d", profile, "-u", "L", "-n", m.caUniqueName()).Run() == nil
+}
+
 func (m *mkcert) installNSS() bool {
 	if m.forEachNSSProfile(func(profile string) {
+		if m.checkNSSProfile(profile) {
+			// Leave an entry that works alone. In oldNSSSnaps, one added with
+			// an older certutil may be the only kind the browser accepts.
+			// certutil -A over such an entry kept it working in testing, so
+			// this is a precaution.
+			return
+		}
 		cmd := exec.Command(certutilPath, "-A", "-d", profile, "-t", "C,,", "-n", m.caUniqueName(), "-i", filepath.Join(m.CAROOT, rootName))
 		out, err := execCertutil(cmd)
 		fatalIfCmdErr(err, "certutil -A -d "+profile, out)
 	}) == 0 {
 		log.Printf("ERROR: no %s security databases found", NSSBrowsers)
+		log.Print(`Start each browser at least once, then run "mkcert -install" again 👈`)
 		return false
 	}
 	if !m.checkNSS() {
 		log.Printf("Installing in %s failed. Please report the issue with details about your environment at https://github.com/FiloSottile/mkcert/issues/new 👎", NSSBrowsers)
-		log.Printf("Note that if you never started %s, you need to do that at least once.", NSSBrowsers)
 		return false
 	}
 	return true
 }
 
+// printNSSDatabases lists the databases mkcert found, so that a browser it
+// missed is visible. Call it only when all of them have the CA.
+func (m *mkcert) printNSSDatabases() {
+	var old []string
+	m.forEachNSSProfile(func(profile string) {
+		_, dir, _ := strings.Cut(profile, ":")
+		log.Printf(" - %s", dir)
+		for _, s := range oldNSSSnaps {
+			if slices.Contains(snapNSSDBs(os.Getenv("HOME"), s.snap), dir) && !slices.Contains(old, s.browser) {
+				old = append(old, s.browser)
+			}
+		}
+	})
+	if len(old) > 0 {
+		log.Printf("Note: %s from snap may still reject the CA, because snaps can include an NSS version older than your certutil. ℹ️", strings.Join(old, ", "))
+	}
+}
+
 func (m *mkcert) uninstallNSS() {
 	m.forEachNSSProfile(func(profile string) {
-		err := exec.Command(certutilPath, "-V", "-d", profile, "-u", "L", "-n", m.caUniqueName()).Run()
-		if err != nil {
+		if !m.checkNSSProfile(profile) {
 			return
 		}
 		cmd := exec.Command(certutilPath, "-D", "-d", profile, "-n", m.caUniqueName())

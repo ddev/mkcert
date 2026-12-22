@@ -29,6 +29,13 @@ This fork uses the same CA files as upstream mkcert. If you switch from upstream
 
 To trust the CA in Firefox, and in Chromium on Linux, mkcert needs `certutil` from NSS: `brew install nss` on macOS, or your Linux distribution's package (`libnss3-tools`, `nss-tools`, `nss`, or `mozilla-nss-tools`).
 
+Start each browser at least once before you run `mkcert -install`, because a browser creates its certificate database on first start. After you install another browser, start it and run `mkcert -install` again.
+
+Some browsers need more than `mkcert -install`:
+
+- **Brave, Opera, and Vivaldi from snap** can include a version of NSS that rejects a CA added by a newer `certutil`. `mkcert -install` prints a note when it finds one of them. If the browser still rejects your certificates, use its deb package instead.
+- **LibreWolf on Windows** ignores the Windows certificate store by default. Set `security.enterprise_roots.enabled` to `true` in `about:config`.
+
 ### Homebrew (macOS and Linux)
 
 ```bash
@@ -90,6 +97,9 @@ Fixes:
 
 - `-install` finds Chromium's NSS database in `$XDG_DATA_HOME/pki/nssdb` (by default `~/.local/share/pki/nssdb`), where Chromium 146 and later create it on Linux.
 - `-install` finds Firefox ESR and Firefox Nightly (Ubuntu's `firefox-trunk`) profiles on Linux.
+- `-install` finds the profiles that current Firefox versions create in `$XDG_CONFIG_HOME/mozilla/firefox` (by default `~/.config/mozilla/firefox`) on Linux.
+- `-install` finds Chromium, Brave, Opera, and Vivaldi from snap, and Firefox, Zen, and LibreWolf from Flatpak.
+- `-install` lists the NSS databases that have the CA, so you can see if it missed a browser.
 - A URL as the first name, such as `mkcert https://example.test/path`, now writes `https___example.test_path.pem` instead of failing.
 - With `JAVA_HOME` set but no `cacerts` keystore, mkcert issues certificates instead of stopping with a `keytool` error.
 - `keytool` runs with UTF-8 output, so its messages are readable in any language.
