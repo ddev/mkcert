@@ -42,39 +42,110 @@ func createNSSDB(t *testing.T, certutil, dir string) {
 // browser in its default location, under a temporary HOME.
 func TestInstallNSSLocations(t *testing.T) {
 	certutil := requireCertutil(t)
-	// Each location is relative to HOME. xdgDataHome, also relative to HOME,
-	// sets XDG_DATA_HOME, which is otherwise empty.
-	tests := map[string]struct{ location, xdgDataHome string }{
+	// Each location is relative to HOME. xdgDataHome and xdgConfigHome, also
+	// relative to HOME, set the XDG variables, which are otherwise empty.
+	tests := map[string]struct{ location, xdgDataHome, xdgConfigHome string }{
 		// Chromium 146 and later, when there is no ~/.pki/nssdb.
-		"Chromium in ~/.local/share": {location: ".local/share/pki/nssdb"},
-		"Chromium in $XDG_DATA_HOME": {location: "data/pki/nssdb", xdgDataHome: "data"},
-		"Firefox":                    {location: ".mozilla/firefox/test.default"},
-		"Firefox ESR":                {location: ".mozilla/firefox-esr/test.default"},
-		"Firefox Nightly on Ubuntu":  {location: ".mozilla/firefox-trunk/test.default"},
-		"Firefox snap":               {location: "snap/firefox/common/.mozilla/firefox/test.default"},
+		"Chromium in ~/.local/share":   {location: ".local/share/pki/nssdb"},
+		"Chromium in $XDG_DATA_HOME":   {location: "data/pki/nssdb", xdgDataHome: "data"},
+		"Chromium snap":                {location: "snap/chromium/current/.local/share/pki/nssdb"},
+		"Brave snap":                   {location: "snap/brave/current/.local/share/pki/nssdb"},
+		"Opera snap":                   {location: "snap/opera/current/.local/share/pki/nssdb"},
+		"Vivaldi snap":                 {location: "snap/vivaldi/current/.local/share/pki/nssdb"},
+		"Firefox":                      {location: ".mozilla/firefox/test.default"},
+		"Firefox in ~/.config":         {location: ".config/mozilla/firefox/test.default"},
+		"Firefox in $XDG_CONFIG_HOME":  {location: "config/mozilla/firefox/test.default", xdgConfigHome: "config"},
+		"Firefox Flatpak":              {location: ".var/app/org.mozilla.firefox/config/mozilla/firefox/test.default"},
+		"Firefox Flatpak, old profile": {location: ".var/app/org.mozilla.firefox/.mozilla/firefox/test.default"},
+		"Zen Flatpak":                  {location: ".var/app/app.zen_browser.zen/.zen/test.default"},
+		"LibreWolf Flatpak":            {location: ".var/app/io.gitlab.librewolf-community/config/librewolf/librewolf/test.default"},
+		"Firefox ESR":                  {location: ".mozilla/firefox-esr/test.default"},
+		"Firefox Nightly on Ubuntu":    {location: ".mozilla/firefox-trunk/test.default"},
+		"Firefox snap":                 {location: "snap/firefox/common/.mozilla/firefox/test.default"},
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
 			home, caroot, work := t.TempDir(), t.TempDir(), t.TempDir()
 			db := filepath.Join(home, filepath.FromSlash(tc.location))
 			createNSSDB(t, certutil, db)
-			if !strings.Contains(name, "Chromium") {
-				// mkcert uses NSS only when it finds a Firefox binary or an NSS
-				// directory. An empty ~/.pki/nssdb is one, but isn't a database.
-				require.NoError(t, os.MkdirAll(filepath.Join(home, ".pki", "nssdb"), 0700))
-			}
 
-			xdgDataHome := ""
+			env := nssEnv(home, caroot)
 			if tc.xdgDataHome != "" {
-				xdgDataHome = filepath.Join(home, tc.xdgDataHome)
+				env = append(env, "XDG_DATA_HOME="+filepath.Join(home, tc.xdgDataHome))
 			}
-			env := []string{"HOME=" + home, "XDG_DATA_HOME=" + xdgDataHome, "CAROOT=" + caroot, "TRUST_STORES=nss"}
+			if tc.xdgConfigHome != "" {
+				env = append(env, "XDG_CONFIG_HOME="+filepath.Join(home, tc.xdgConfigHome))
+			}
 			out := mustRun(t, forkBin, work, env, "-install")
-			require.NotContains(t, out, "security databases found", out)
+			require.Contains(t, out, "is now installed in the")
+			require.Contains(t, out, " - "+db+"\n")
+			wantNote := name == "Brave snap" || name == "Opera snap" || name == "Vivaldi snap"
+			require.Equal(t, wantNote, strings.Contains(out, "from snap may still reject the CA"), out)
 
-			nickname := "mkcert development CA " + readCert(t, filepath.Join(caroot, rootName)).SerialNumber.String()
-			listed, err := exec.Command(certutil, "-d", "sql:"+db, "-L", "-n", nickname).CombinedOutput()
+			listed, err := exec.Command(certutil, "-d", "sql:"+db, "-L", "-n", caNickname(t, caroot)).CombinedOutput()
 			require.NoError(t, err, "the CA isn't in %s:\n%s\n-install said:\n%s", db, listed, out)
+
+			out = mustRun(t, forkBin, work, env, "-install")
+			require.Contains(t, out, "is already installed in the")
+			require.Contains(t, out, " - "+db+"\n")
+
+			mustRun(t, forkBin, work, env, "-uninstall")
+			require.Error(t, exec.Command(certutil, "-d", "sql:"+db, "-L", "-n", caNickname(t, caroot)).Run(), "the CA is still in %s", db)
 		})
 	}
+}
+
+// nssEnv returns an environment that limits mkcert to NSS databases in home.
+func nssEnv(home, caroot string) []string {
+	return []string{"HOME=" + home, "XDG_DATA_HOME=", "XDG_CONFIG_HOME=", "CAROOT=" + caroot, "TRUST_STORES=nss"}
+}
+
+func caNickname(t *testing.T, caroot string) string {
+	t.Helper()
+	return "mkcert development CA " + readCert(t, filepath.Join(caroot, rootName)).SerialNumber.String()
+}
+
+// TestInstallNSSKeepsWorkingEntry checks that adding the CA to one database
+// doesn't rewrite the entry in another that already has it.
+func TestInstallNSSKeepsWorkingEntry(t *testing.T) {
+	certutil := requireCertutil(t)
+	home, caroot, work := t.TempDir(), t.TempDir(), t.TempDir()
+	env := nssEnv(home, caroot)
+	first := filepath.Join(home, ".pki", "nssdb")
+	second := filepath.Join(home, ".config", "mozilla", "firefox", "test.default")
+
+	createNSSDB(t, certutil, first)
+	mustRun(t, forkBin, work, env, "-install")
+	// Trust flags that mkcert doesn't use show whether it writes the entry again.
+	trust := func(db string) string {
+		t.Helper()
+		out, err := exec.Command(certutil, "-d", "sql:"+db, "-L").CombinedOutput()
+		require.NoError(t, err, string(out))
+		return string(out)
+	}
+	out, err := exec.Command(certutil, "-d", "sql:"+first, "-M", "-t", "C,C,", "-n", caNickname(t, caroot)).CombinedOutput()
+	require.NoError(t, err, string(out))
+
+	createNSSDB(t, certutil, second)
+	installed := mustRun(t, forkBin, work, env, "-install")
+	require.Contains(t, installed, " - "+first+"\n")
+	require.Contains(t, installed, " - "+second+"\n")
+	require.Contains(t, trust(first), "C,C,")
+	require.Contains(t, trust(second), "C,,")
+}
+
+// TestInstallNSSNoDatabase checks the hint for a browser that never started.
+func TestInstallNSSNoDatabase(t *testing.T) {
+	requireCertutil(t)
+	if pathExists("/etc/pki/nssdb/cert9.db") || pathExists("/etc/pki/nssdb/cert8.db") {
+		t.Skip("this machine has a system-wide NSS database")
+	}
+	home := t.TempDir()
+	// mkcert uses NSS only when it finds a Firefox binary or an NSS directory.
+	// An empty ~/.pki/nssdb is one, but isn't a database.
+	require.NoError(t, os.MkdirAll(filepath.Join(home, ".pki", "nssdb"), 0700))
+	out := mustRun(t, forkBin, t.TempDir(), nssEnv(home, t.TempDir()), "-install")
+	require.Contains(t, out, "security databases found")
+	require.Contains(t, out, "Start each browser at least once")
+	require.NotContains(t, out, "is now installed")
 }

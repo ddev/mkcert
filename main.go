@@ -278,9 +278,11 @@ func (m *mkcert) install() {
 	if storeEnabled("nss") && hasNSS {
 		if m.checkNSS() {
 			log.Printf("The local CA is already installed in the %s trust store! 👍", NSSBrowsers)
+			m.printNSSDatabases()
 		} else {
 			if hasCertutil && m.installNSS() {
 				log.Printf("The local CA is now installed in the %s trust store (requires browser restart)! 🦊", NSSBrowsers)
+				m.printNSSDatabases()
 			} else if CertutilInstallHelp == "" {
 				log.Printf(`Note: %s support is not available on your platform. ℹ️`, NSSBrowsers)
 			} else if !hasCertutil {

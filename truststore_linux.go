@@ -18,7 +18,14 @@ var (
 		os.Getenv("HOME") + "/.mozilla/firefox/*",
 		os.Getenv("HOME") + "/.mozilla/firefox-esr/*",
 		os.Getenv("HOME") + "/.mozilla/firefox-trunk/*",
+		// New profiles in current Firefox versions.
+		xdgDir("XDG_CONFIG_HOME", os.Getenv("HOME")+"/.config") + "/mozilla/firefox/*",
 		os.Getenv("HOME") + "/snap/firefox/common/.mozilla/firefox/*",
+		// Flatpak. Firefox keeps using .mozilla if it already exists.
+		os.Getenv("HOME") + "/.var/app/org.mozilla.firefox/.mozilla/firefox/*",
+		os.Getenv("HOME") + "/.var/app/org.mozilla.firefox/config/mozilla/firefox/*",
+		os.Getenv("HOME") + "/.var/app/app.zen_browser.zen/.zen/*",
+		os.Getenv("HOME") + "/.var/app/io.gitlab.librewolf-community/config/librewolf/librewolf/*",
 	}
 	NSSBrowsers = "Firefox and/or Chrome/Chromium"
 
