@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 )
 
@@ -38,12 +39,11 @@ func defaultNSSDBs(home string) []string {
 		filepath.Join(home, ".pki/nssdb"),
 		// Chromium 146 and later create theirs in $XDG_DATA_HOME/pki/nssdb.
 		filepath.Join(xdgDir("XDG_DATA_HOME", filepath.Join(home, ".local/share")), "pki/nssdb"),
-		filepath.Join(home, "snap/chromium/current/.pki/nssdb"), // Snapcraft
-		snapNSSDB(home, "chromium"),
-		"/etc/pki/nssdb", // CentOS 7
 	}
+	dbs = append(dbs, snapNSSDBs(home, "chromium")...)
+	dbs = append(dbs, "/etc/pki/nssdb") // CentOS 7
 	for _, s := range oldNSSSnaps {
-		dbs = append(dbs, snapNSSDB(home, s.snap))
+		dbs = append(dbs, snapNSSDBs(home, s.snap)...)
 	}
 	return dbs
 }
@@ -57,9 +57,15 @@ var oldNSSSnaps = []struct{ snap, browser string }{
 	{"vivaldi", "Vivaldi"},
 }
 
-// snapNSSDB returns the database of a snap with Chromium 146 or later.
-func snapNSSDB(home, snap string) string {
-	return filepath.Join(home, "snap", snap, "current/.local/share/pki/nssdb")
+// snapNSSDBs returns the databases of a Chromium-based snap. Chromium 146 and
+// later create theirs in .local/share/pki/nssdb, but keep using .pki/nssdb if
+// it already exists.
+func snapNSSDBs(home, snap string) []string {
+	current := filepath.Join(home, "snap", snap, "current")
+	return []string{
+		filepath.Join(current, ".pki/nssdb"),
+		filepath.Join(current, ".local/share/pki/nssdb"),
+	}
 }
 
 // xdgDir returns the directory in the environment variable env, or fallback if
@@ -161,7 +167,7 @@ func (m *mkcert) printNSSDatabases() {
 		_, dir, _ := strings.Cut(profile, ":")
 		log.Printf(" - %s", dir)
 		for _, s := range oldNSSSnaps {
-			if dir == snapNSSDB(os.Getenv("HOME"), s.snap) {
+			if slices.Contains(snapNSSDBs(os.Getenv("HOME"), s.snap), dir) && !slices.Contains(old, s.browser) {
 				old = append(old, s.browser)
 			}
 		}

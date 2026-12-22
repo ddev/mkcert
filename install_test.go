@@ -46,12 +46,17 @@ func TestInstallNSSLocations(t *testing.T) {
 	// relative to HOME, set the XDG variables, which are otherwise empty.
 	tests := map[string]struct{ location, xdgDataHome, xdgConfigHome string }{
 		// Chromium 146 and later, when there is no ~/.pki/nssdb.
-		"Chromium in ~/.local/share":   {location: ".local/share/pki/nssdb"},
-		"Chromium in $XDG_DATA_HOME":   {location: "data/pki/nssdb", xdgDataHome: "data"},
-		"Chromium snap":                {location: "snap/chromium/current/.local/share/pki/nssdb"},
-		"Brave snap":                   {location: "snap/brave/current/.local/share/pki/nssdb"},
-		"Opera snap":                   {location: "snap/opera/current/.local/share/pki/nssdb"},
-		"Vivaldi snap":                 {location: "snap/vivaldi/current/.local/share/pki/nssdb"},
+		"Chromium in ~/.local/share": {location: ".local/share/pki/nssdb"},
+		"Chromium in $XDG_DATA_HOME": {location: "data/pki/nssdb", xdgDataHome: "data"},
+		"Chromium snap":              {location: "snap/chromium/current/.local/share/pki/nssdb"},
+		"Brave snap":                 {location: "snap/brave/current/.local/share/pki/nssdb"},
+		"Opera snap":                 {location: "snap/opera/current/.local/share/pki/nssdb"},
+		"Vivaldi snap":               {location: "snap/vivaldi/current/.local/share/pki/nssdb"},
+		// Chromium-based snaps keep using .pki/nssdb if it already exists.
+		"Chromium snap, old folder":    {location: "snap/chromium/current/.pki/nssdb"},
+		"Brave snap, old folder":       {location: "snap/brave/current/.pki/nssdb"},
+		"Opera snap, old folder":       {location: "snap/opera/current/.pki/nssdb"},
+		"Vivaldi snap, old folder":     {location: "snap/vivaldi/current/.pki/nssdb"},
 		"Firefox":                      {location: ".mozilla/firefox/test.default"},
 		"Firefox in ~/.config":         {location: ".config/mozilla/firefox/test.default"},
 		"Firefox in $XDG_CONFIG_HOME":  {location: "config/mozilla/firefox/test.default", xdgConfigHome: "config"},
@@ -79,7 +84,7 @@ func TestInstallNSSLocations(t *testing.T) {
 			out := mustRun(t, forkBin, work, env, "-install")
 			require.Contains(t, out, "is now installed in the")
 			require.Contains(t, out, " - "+db+"\n")
-			wantNote := name == "Brave snap" || name == "Opera snap" || name == "Vivaldi snap"
+			wantNote := strings.HasPrefix(name, "Brave snap") || strings.HasPrefix(name, "Opera snap") || strings.HasPrefix(name, "Vivaldi snap")
 			require.Equal(t, wantNote, strings.Contains(out, "from snap may still reject the CA"), out)
 
 			listed, err := exec.Command(certutil, "-d", "sql:"+db, "-L", "-n", caNickname(t, caroot)).CombinedOutput()
@@ -148,4 +153,24 @@ func TestInstallNSSNoDatabase(t *testing.T) {
 	require.Contains(t, out, "security databases found")
 	require.Contains(t, out, "Start each browser at least once")
 	require.NotContains(t, out, "is now installed")
+}
+
+// TestInstallNSSSnapBothFolders checks a snap with a database in both folders
+// that its browser may use.
+func TestInstallNSSSnapBothFolders(t *testing.T) {
+	certutil := requireCertutil(t)
+	home, caroot := t.TempDir(), t.TempDir()
+	oldDB := filepath.Join(home, "snap", "brave", "current", ".pki", "nssdb")
+	newDB := filepath.Join(home, "snap", "brave", "current", ".local", "share", "pki", "nssdb")
+	createNSSDB(t, certutil, oldDB)
+	createNSSDB(t, certutil, newDB)
+
+	out := mustRun(t, forkBin, t.TempDir(), nssEnv(home, caroot), "-install")
+	require.Contains(t, out, " - "+oldDB+"\n")
+	require.Contains(t, out, " - "+newDB+"\n")
+	require.Contains(t, out, "Note: Brave from snap may still reject the CA", out)
+	for _, db := range []string{oldDB, newDB} {
+		listed, err := exec.Command(certutil, "-d", "sql:"+db, "-L", "-n", caNickname(t, caroot)).CombinedOutput()
+		require.NoError(t, err, "the CA isn't in %s:\n%s", db, listed)
+	}
 }
