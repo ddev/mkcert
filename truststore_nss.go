@@ -167,7 +167,7 @@ func (m *mkcert) printNSSDatabases() {
 		}
 	})
 	if len(old) > 0 {
-		log.Printf("Note: %s from snap may still reject the CA, because it can include an NSS version older than your certutil. ℹ️", strings.Join(old, ", "))
+		log.Printf("Note: %s from snap may still reject the CA, because snaps can include an NSS version older than your certutil. ℹ️", strings.Join(old, ", "))
 	}
 }
 
