@@ -132,8 +132,10 @@ func (m *mkcert) checkNSSProfile(profile string) bool {
 func (m *mkcert) installNSS() bool {
 	if m.forEachNSSProfile(func(profile string) {
 		if m.checkNSSProfile(profile) {
-			// Don't rewrite an entry that works: one added with an older
-			// certutil may be the only kind the browser accepts (oldNSSSnaps).
+			// Leave an entry that works alone. In oldNSSSnaps, one added with
+			// an older certutil may be the only kind the browser accepts.
+			// certutil -A over such an entry kept it working in testing, so
+			// this is a precaution.
 			return
 		}
 		cmd := exec.Command(certutilPath, "-A", "-d", profile, "-t", "C,,", "-n", m.caUniqueName(), "-i", filepath.Join(m.CAROOT, rootName))
