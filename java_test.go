@@ -5,6 +5,8 @@
 package main
 
 import (
+	"crypto/sha256"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -78,4 +80,63 @@ func TestJavaKeytoolEnvironment(t *testing.T) {
 		"JAVA_TOOL_OPTIONS":  "-Xmx64m -Dfile.encoding=UTF-8",
 		"MKCERT_TEST_MARKER": "kept",
 	}, got)
+}
+
+// TestUninstallJava checks what -uninstall says about Java's trust store, and
+// that it also removes the entry that Debian's ca-certificates-java adds.
+func TestUninstallJava(t *testing.T) {
+	const (
+		removed  = "The local CA is now uninstalled from Java's trust store!"
+		notFound = "The local CA was not found in Java's trust store."
+		still    = "Warning: the local CA is still in Java's trust store"
+	)
+	for _, tt := range []struct {
+		name  string
+		alias func(caName string) string // nil: the CA isn't in the keystore
+		want  string
+	}{
+		{"mkcert's entry", func(ca string) string { return ca }, removed},
+		{"Debian's entry", func(ca string) string {
+			return "debian:" + strings.ReplaceAll(ca, " ", "_") + ".pem"
+		}, removed},
+		{"another entry", func(string) string { return "imported by hand" }, still},
+		{"no entry", nil, notFound},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			javaHome, _ := fakeJavaHome(t, true)
+			caroot, work := t.TempDir(), t.TempDir()
+			mustRun(t, forkBin, work, []string{"CAROOT=" + caroot, "TRUST_STORES=none"}, "-install")
+
+			// This keytool keeps one alias in a file, and lists the CA while
+			// the file exists.
+			entry := filepath.Join(t.TempDir(), "alias")
+			if tt.alias != nil {
+				require.NoError(t, os.WriteFile(entry, []byte(tt.alias(caNickname(t, caroot))), 0600))
+			}
+			fingerprint := sha256.Sum256(readCert(t, filepath.Join(caroot, rootName)).Raw)
+			script := fmt.Sprintf(`#!/bin/sh
+case "$1" in
+-list)
+  if [ -f '%[1]s' ]; then echo '%[2]X'; fi ;;
+-delete)
+  if [ "$(cat '%[1]s' 2>/dev/null)" != "$3" ]; then
+    echo "keytool error: java.lang.Exception: Alias <$3> does not exist"
+    exit 1
+  fi
+  rm '%[1]s' ;;
+esac
+`, entry, fingerprint)
+			require.NoError(t, os.WriteFile(filepath.Join(javaHome, "bin", "keytool"), []byte(script), 0755))
+
+			env := []string{"CAROOT=" + caroot, "TRUST_STORES=java", "JAVA_HOME=" + javaHome}
+			out := mustRun(t, forkBin, work, env, "-uninstall")
+			for _, line := range []string{removed, notFound, still} {
+				if line == tt.want {
+					require.Contains(t, out, line)
+				} else {
+					require.NotContains(t, out, line)
+				}
+			}
+		})
+	}
 }

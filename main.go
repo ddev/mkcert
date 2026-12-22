@@ -309,7 +309,15 @@ func (m *mkcert) install() {
 func (m *mkcert) uninstall() {
 	if storeEnabled("nss") && hasNSS {
 		if hasCertutil {
-			m.uninstallNSS()
+			if removed := m.uninstallNSS(); len(removed) > 0 {
+				log.Printf("The local CA is now uninstalled from the %s trust store(s)! 👋", NSSBrowsers)
+				for _, dir := range removed {
+					log.Printf(" - %s", dir)
+				}
+			} else {
+				log.Printf("No trusted local CA was found in the %s trust store(s). ℹ️", NSSBrowsers)
+			}
+			log.Print("")
 		} else if CertutilInstallHelp != "" {
 			log.Print("")
 			log.Printf(`Warning: "certutil" is not available, so the CA can't be automatically uninstalled from %s (if it was ever installed)! ⚠️`, NSSBrowsers)
@@ -317,10 +325,12 @@ func (m *mkcert) uninstall() {
 			log.Print("")
 		}
 	}
-	if storeEnabled("java") && hasJava {
-		if hasKeytool {
+	useJava := storeEnabled("java") && hasJava
+	wasInJava := useJava && m.checkJava()
+	if useJava {
+		if wasInJava {
 			m.uninstallJava()
-		} else {
+		} else if !hasKeytool {
 			log.Print("")
 			log.Println(`Warning: "keytool" is not available, so the CA can't be automatically uninstalled from Java's trust store (if it was ever installed)! ⚠️`)
 			log.Print("")
@@ -329,8 +339,18 @@ func (m *mkcert) uninstall() {
 	if storeEnabled("system") && m.uninstallPlatform() {
 		log.Print("The local CA is now uninstalled from the system trust store(s)! 👋")
 		log.Print("")
-	} else if storeEnabled("nss") && hasCertutil {
-		log.Printf("The local CA is now uninstalled from the %s trust store(s)! 👋", NSSBrowsers)
+	}
+	// On some Linux distributions, Java's trust store follows the system store,
+	// so check it only now.
+	if useJava && hasKeytool {
+		switch {
+		case !wasInJava:
+			log.Print("The local CA was not found in Java's trust store. ℹ️")
+		case m.checkJava():
+			log.Print("Warning: the local CA is still in Java's trust store, under a name that mkcert doesn't use! ⚠️")
+		default:
+			log.Print("The local CA is now uninstalled from Java's trust store! 👋")
+		}
 		log.Print("")
 	}
 }

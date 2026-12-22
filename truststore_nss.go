@@ -190,7 +190,8 @@ func (m *mkcert) printNSSDatabases() {
 	}
 }
 
-func (m *mkcert) uninstallNSS() {
+// uninstallNSS returns the folders of the databases it removed the CA from.
+func (m *mkcert) uninstallNSS() (removed []string) {
 	m.forEachNSSProfile(func(profile string) {
 		if !m.checkNSSProfile(profile) {
 			return
@@ -198,7 +199,10 @@ func (m *mkcert) uninstallNSS() {
 		cmd := exec.Command(certutilPath, "-D", "-d", profile, "-n", m.caUniqueName())
 		out, err := execCertutil(cmd)
 		fatalIfCmdErr(err, "certutil -D -d "+profile, out)
+		_, dir, _ := strings.Cut(profile, ":")
+		removed = append(removed, dir)
 	})
+	return removed
 }
 
 // execCertutil will execute a "certutil" command and if needed re-execute
