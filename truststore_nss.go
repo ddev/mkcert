@@ -136,6 +136,8 @@ func (m *mkcert) checkNSSProfile(profile string) bool {
 }
 
 func (m *mkcert) installNSS() bool {
+	// One broken database shouldn't keep the CA out of the others.
+	var failed []string
 	if m.forEachNSSProfile(func(profile string) {
 		if m.checkNSSProfile(profile) {
 			// Leave an entry that works alone. In oldNSSSnaps, one added with
@@ -146,11 +148,22 @@ func (m *mkcert) installNSS() bool {
 		}
 		cmd := exec.Command(certutilPath, "-A", "-d", profile, "-t", "C,,", "-n", m.caUniqueName(), "-i", filepath.Join(m.CAROOT, rootName))
 		out, err := execCertutil(cmd)
-		fatalIfCmdErr(err, "certutil -A -d "+profile, out)
+		if err != nil {
+			log.Printf("ERROR: failed to execute \"certutil -A -d %s\": %s\n\n%s\n", profile, err, out)
+			_, dir, _ := strings.Cut(profile, ":")
+			failed = append(failed, dir)
+		}
 	}) == 0 {
 		log.Printf("ERROR: no %s security databases found", NSSBrowsers)
 		log.Print(`Start each browser at least once, then run "mkcert -install" again 👈`)
 		return false
+	}
+	if len(failed) > 0 {
+		log.Printf("ERROR: the local CA isn't installed in these %s security databases:", NSSBrowsers)
+		for _, dir := range failed {
+			log.Printf(" - %s", dir)
+		}
+		log.Fatal(`Check each one with "certutil -L -d <folder>", then run "mkcert -install" again 👈`)
 	}
 	if !m.checkNSS() {
 		log.Printf("Installing in %s failed. Please report the issue with details about your environment at https://github.com/FiloSottile/mkcert/issues/new 👎", NSSBrowsers)

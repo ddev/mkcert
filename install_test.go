@@ -174,3 +174,29 @@ func TestInstallNSSSnapBothFolders(t *testing.T) {
 		require.NoError(t, err, "the CA isn't in %s:\n%s", db, listed)
 	}
 }
+
+// TestInstallNSSCorruptDatabase checks that a database certutil can't write to
+// doesn't keep the CA out of the databases after it.
+func TestInstallNSSCorruptDatabase(t *testing.T) {
+	certutil := requireCertutil(t)
+	home, caroot := t.TempDir(), t.TempDir()
+	// mkcert checks them in this order.
+	first := filepath.Join(home, ".pki", "nssdb")
+	corrupt := filepath.Join(home, ".local", "share", "pki", "nssdb")
+	last := filepath.Join(home, ".mozilla", "firefox", "test.default")
+	for _, db := range []string{first, corrupt, last} {
+		createNSSDB(t, certutil, db)
+	}
+	require.NoError(t, os.WriteFile(filepath.Join(corrupt, "cert9.db"), []byte("not a database"), 0600))
+
+	out, err := run(t, forkBin, t.TempDir(), nssEnv(home, caroot), "-install")
+	require.Error(t, err, out)
+	require.Contains(t, out, "isn't installed in these")
+	require.Contains(t, out, " - "+corrupt+"\n")
+	require.NotContains(t, out, " - "+first+"\n")
+
+	for _, db := range []string{first, last} {
+		listed, err := exec.Command(certutil, "-d", "sql:"+db, "-L", "-n", caNickname(t, caroot)).CombinedOutput()
+		require.NoError(t, err, "the CA isn't in %s:\n%s\n-install said:\n%s", db, listed, out)
+	}
+}
