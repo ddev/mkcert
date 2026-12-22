@@ -119,7 +119,10 @@ func requireChainsTo(t *testing.T, cert *x509.Certificate, caroot string) {
 
 func requireValidFor(t *testing.T, cert *x509.Certificate, years, months int) {
 	t.Helper()
-	diff := cert.NotAfter.Sub(cert.NotBefore.AddDate(years, months, 0))
+	// mkcert adds the period in local time, so a change to or from daylight
+	// saving time in between makes it an hour shorter or longer in UTC. The
+	// binary inherits this process's time zone.
+	diff := cert.NotAfter.Sub(cert.NotBefore.In(time.Local).AddDate(years, months, 0))
 	require.Less(t, diff.Abs(), time.Minute, "validity from %s to %s", cert.NotBefore, cert.NotAfter)
 }
 
