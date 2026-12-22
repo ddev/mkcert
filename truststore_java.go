@@ -99,17 +99,25 @@ func (m *mkcert) installJava() {
 }
 
 func (m *mkcert) uninstallJava() {
-	args := []string{
-		"-delete",
-		"-alias", m.caUniqueName(),
-		"-keystore", cacertsPath,
-		"-storepass", storePass,
+	aliases := []string{
+		m.caUniqueName(),
+		// Debian's ca-certificates-java copies the system store to Java's, but
+		// most versions don't remove a certificate that is gone from it.
+		"debian:" + strings.ReplaceAll(m.caUniqueName(), " ", "_") + ".pem",
 	}
-	out, err := execKeytool(exec.Command(keytoolPath, args...))
-	if bytes.Contains(out, []byte("does not exist")) {
-		return // cert didn't exist
+	for _, alias := range aliases {
+		args := []string{
+			"-delete",
+			"-alias", alias,
+			"-keystore", cacertsPath,
+			"-storepass", storePass,
+		}
+		out, err := execKeytool(exec.Command(keytoolPath, args...))
+		if bytes.Contains(out, []byte("does not exist")) {
+			continue // cert didn't exist
+		}
+		fatalIfCmdErr(err, "keytool -delete", out)
 	}
-	fatalIfCmdErr(err, "keytool -delete", out)
 }
 
 // execKeytool will execute a "keytool" command and if needed re-execute

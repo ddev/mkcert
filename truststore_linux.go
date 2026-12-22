@@ -10,6 +10,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -101,9 +102,15 @@ func (m *mkcert) uninstallPlatform() bool {
 		fatalIfCmdErr(err, "rm (legacy filename)", out)
 	}
 
-	cmd = commandWithSudo(SystemTrustCommand...)
+	command := SystemTrustCommand
+	if strings.HasPrefix(SystemTrustFilename, "/usr/local/share/ca-certificates/") {
+		// Without --fresh, Debian's update-ca-certificates leaves a dangling
+		// link to the CA, and Ubuntu 26.04 keeps the CA in Java's trust store.
+		command = append(slices.Clone(command), "--fresh")
+	}
+	cmd = commandWithSudo(command...)
 	out, err = cmd.CombinedOutput()
-	fatalIfCmdErr(err, strings.Join(SystemTrustCommand, " "), out)
+	fatalIfCmdErr(err, strings.Join(command, " "), out)
 
 	return true
 }

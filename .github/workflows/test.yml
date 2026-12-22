@@ -71,7 +71,7 @@ jobs:
         env:
           MKCERT_TEST_INSTALL: "1"
           MKCERT_TEST_STORES: system,nss
-        run: go test -race -v -run 'Install' ./...
+        run: go test -race -v -run 'Install|Uninstall' ./...
 
   release-snapshot:
     # Builds a release without publishing it, so a change to the GoReleaser

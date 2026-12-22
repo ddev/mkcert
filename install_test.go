@@ -210,3 +210,30 @@ func TestInstallNSSFailedDatabases(t *testing.T) {
 		require.NoError(t, err, "the CA isn't in %s:\n%s\n-install said:\n%s", db, listed, out)
 	}
 }
+
+// TestUninstallNSSDatabases checks that -uninstall lists the NSS databases it
+// removed the CA from.
+func TestUninstallNSSDatabases(t *testing.T) {
+	certutil := requireCertutil(t)
+	home, caroot, work := t.TempDir(), t.TempDir(), t.TempDir()
+	dbs := []string{
+		filepath.Join(home, ".pki", "nssdb"),
+		filepath.Join(home, ".mozilla", "firefox", "test.default"),
+	}
+	for _, db := range dbs {
+		createNSSDB(t, certutil, db)
+	}
+	env := nssEnv(home, caroot)
+	mustRun(t, forkBin, work, env, "-install")
+
+	out := mustRun(t, forkBin, work, env, "-uninstall")
+	require.Contains(t, out, "is now uninstalled from the Firefox and/or Chrome/Chromium trust store(s)")
+	for _, db := range dbs {
+		require.Contains(t, out, " - "+db+"\n")
+	}
+
+	// Nothing is left to remove.
+	out = mustRun(t, forkBin, work, env, "-uninstall")
+	require.NotContains(t, out, "is now uninstalled", out)
+	require.Contains(t, out, "No trusted local CA was found in the Firefox and/or Chrome/Chromium trust store(s)")
+}
