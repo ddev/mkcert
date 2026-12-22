@@ -15,6 +15,9 @@ import (
 	"strings"
 )
 
+// certutilSupported is false on Windows, where mkcert can't use NSS's certutil.
+const certutilSupported = runtime.GOOS != "windows"
+
 var (
 	hasNSS       bool
 	hasCertutil  bool

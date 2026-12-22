@@ -100,6 +100,7 @@ Fixes:
 - `-install` finds the profiles that current Firefox versions create in `$XDG_CONFIG_HOME/mozilla/firefox` (by default `~/.config/mozilla/firefox`) on Linux.
 - `-install` finds Chromium, Brave, Opera, and Vivaldi from snap, and Firefox, Zen, and LibreWolf from Flatpak.
 - `-install` lists the NSS databases that have the CA, so you can see if it missed a browser.
+- On Linux distributions without `apt`, `yum`, or `zypper`, mkcert says when `certutil` is missing, instead of saying that browsers aren't supported.
 - A URL as the first name, such as `mkcert https://example.test/path`, now writes `https___example.test_path.pem` instead of failing.
 - With `JAVA_HOME` set but no `cacerts` keystore, mkcert issues certificates instead of stopping with a `keytool` error.
 - `keytool` runs with UTF-8 output, so its messages are readable in any language.
