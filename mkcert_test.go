@@ -36,6 +36,9 @@ import (
 var forkBin string
 
 func TestMain(m *testing.M) {
+	if out := os.Getenv("MKCERT_FAKE_KEYTOOL"); out != "" {
+		fakeKeytool(out)
+	}
 	dir, err := os.MkdirTemp("", "mkcert-test-bin")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)

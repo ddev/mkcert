@@ -292,3 +292,14 @@ func TestNSSWithoutCertutil(t *testing.T) {
 		})
 	}
 }
+
+// TestUninstallNotInstalledOnWindows checks that -uninstall doesn't fail when
+// the CA isn't in the system store. This changes no trust store.
+func TestUninstallNotInstalledOnWindows(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("elsewhere, -uninstall may ask for sudo")
+	}
+	out := mustRun(t, forkBin, t.TempDir(), []string{"CAROOT=" + t.TempDir(), "TRUST_STORES=system"}, "-uninstall")
+	require.Contains(t, out, "The local CA was not found in the system trust store.")
+	require.NotContains(t, out, "is now uninstalled")
+}

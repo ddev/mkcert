@@ -11,6 +11,7 @@ import (
 	"crypto/x509"
 	"encoding/hex"
 	"hash"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -95,7 +96,7 @@ func (m *mkcert) installJava() {
 	}
 
 	out, err := execKeytool(exec.Command(keytoolPath, args...))
-	fatalIfCmdErr(err, "keytool -importcert", out)
+	m.fatalIfKeytoolErr(err, "-importcert", "-install", out)
 }
 
 func (m *mkcert) uninstallJava() {
@@ -116,8 +117,19 @@ func (m *mkcert) uninstallJava() {
 		if bytes.Contains(out, []byte("does not exist")) {
 			continue // cert didn't exist
 		}
-		fatalIfCmdErr(err, "keytool -delete", out)
+		m.fatalIfKeytoolErr(err, "-delete", "-uninstall", out)
 	}
+}
+
+// fatalIfKeytoolErr stops mkcert if keytool failed. On Windows, where mkcert
+// can't use sudo, it says how to change a keystore that needs an administrator.
+func (m *mkcert) fatalIfKeytoolErr(err error, command, flag string, out []byte) {
+	if err != nil && runtime.GOOS == "windows" && bytes.Contains(out, []byte("java.io.FileNotFoundException")) {
+		log.Printf("ERROR: Java's trust store wasn't changed, because you can't write to %s", cacertsPath)
+		// An administrator can be another user, with another CAROOT.
+		log.Fatalf(`Run "mkcert %s" as administrator, with TRUST_STORES=java and CAROOT=%s 👈`, flag, m.CAROOT)
+	}
+	fatalIfCmdErr(err, "keytool "+command, out)
 }
 
 // execKeytool will execute a "keytool" command and if needed re-execute

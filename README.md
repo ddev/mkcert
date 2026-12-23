@@ -105,6 +105,8 @@ Fixes:
 - A URL as the first name, such as `mkcert https://example.test/path`, now writes `https___example.test_path.pem` instead of failing.
 - With `JAVA_HOME` set but no `cacerts` keystore, mkcert issues certificates instead of stopping with a `keytool` error.
 - `keytool` runs with UTF-8 output, so its messages are readable in any language.
+- On Windows, `-uninstall` no longer fails when the CA isn't in the system trust store.
+- On Windows, `-install` says to run it as administrator when it can't write to Java's trust store.
 
 New:
 

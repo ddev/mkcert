@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -138,5 +139,45 @@ esac
 				}
 			}
 		})
+	}
+}
+
+// fakeKeytool makes this test binary a keytool that can't write to its
+// keystore. "listed" makes it list the CA with the fingerprint after it.
+func fakeKeytool(mode string) {
+	if slices.Contains(os.Args, "-list") {
+		fmt.Println(strings.TrimPrefix(mode, "listed "))
+		os.Exit(0)
+	}
+	fmt.Println("keytool error: java.io.FileNotFoundException: cacerts (Access is denied)")
+	os.Exit(1)
+}
+
+// TestJavaReadOnlyOnWindows checks that mkcert says what to do when changing
+// Java's trust store needs an administrator.
+func TestJavaReadOnlyOnWindows(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("elsewhere, mkcert uses sudo")
+	}
+	javaHome, caroot, work := t.TempDir(), t.TempDir(), t.TempDir()
+	self, err := os.ReadFile(os.Args[0])
+	require.NoError(t, err)
+	require.NoError(t, os.MkdirAll(filepath.Join(javaHome, "bin"), 0755))
+	require.NoError(t, os.WriteFile(filepath.Join(javaHome, "bin", "keytool.exe"), self, 0755))
+	cacerts := filepath.Join(javaHome, "lib", "security", "cacerts")
+	require.NoError(t, os.MkdirAll(filepath.Dir(cacerts), 0755))
+	require.NoError(t, os.WriteFile(cacerts, nil, 0644))
+	mustRun(t, forkBin, work, []string{"CAROOT=" + caroot, "TRUST_STORES=none"}, "-install")
+	fingerprint := sha256.Sum256(readCert(t, filepath.Join(caroot, rootName)).Raw)
+
+	for flag, mode := range map[string]string{
+		"-install":   "empty",
+		"-uninstall": fmt.Sprintf("listed %X", fingerprint),
+	} {
+		env := []string{"CAROOT=" + caroot, "TRUST_STORES=java", "JAVA_HOME=" + javaHome, "MKCERT_FAKE_KEYTOOL=" + mode}
+		out, err := run(t, forkBin, work, env, flag)
+		require.Error(t, err, out)
+		require.Contains(t, out, "you can't write to "+cacerts)
+		require.Contains(t, out, `Run "mkcert `+flag+`" as administrator, with TRUST_STORES=java and CAROOT=`+caroot)
 	}
 }
