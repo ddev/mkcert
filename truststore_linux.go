@@ -46,6 +46,8 @@ func init() {
 		CertutilInstallHelp = "zypper install mozilla-nss-tools"
 	case binaryExists("pacman"):
 		CertutilInstallHelp = "pacman -S nss"
+	case binaryExists("apk"):
+		CertutilInstallHelp = "apk add nss-tools"
 	}
 	if pathExists("/etc/pki/ca-trust/source/anchors/") {
 		SystemTrustFilename = "/etc/pki/ca-trust/source/anchors/%s.pem"

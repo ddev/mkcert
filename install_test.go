@@ -254,6 +254,7 @@ func TestNSSWithoutCertutil(t *testing.T) {
 		"yum":     {"yum", `"certutil" with "yum install nss-tools"`},
 		"zypper":  {"zypper", `"certutil" with "zypper install mozilla-nss-tools"`},
 		"pacman":  {"pacman", `"certutil" with "pacman -S nss"`},
+		"apk":     {"apk", `"certutil" with "apk add nss-tools"`},
 		"unknown": {"", `"certutil" from NSS (Network Security Services)`},
 	}
 	for name, tc := range tests {
