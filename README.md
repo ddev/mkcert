@@ -98,7 +98,8 @@ Fixes:
 - `-install` finds Chromium's NSS database in `$XDG_DATA_HOME/pki/nssdb` (by default `~/.local/share/pki/nssdb`), where Chromium 146 and later create it on Linux.
 - `-install` finds Firefox ESR and Firefox Nightly (Ubuntu's `firefox-trunk`) profiles on Linux.
 - `-install` finds the profiles that current Firefox versions create in `$XDG_CONFIG_HOME/mozilla/firefox` (by default `~/.config/mozilla/firefox`) on Linux.
-- `-install` finds Chromium, Brave, Opera, and Vivaldi from snap, and Firefox, Zen, and LibreWolf from Flatpak.
+- `-install` finds Chromium, Brave, Opera, and Vivaldi from snap, and Firefox from Flatpak.
+- `-install` finds Zen, LibreWolf, Floorp, and Waterfox on Linux, also from Flatpak.
 - `-install` lists the NSS databases that have the CA, so you can see if it missed a browser.
 - On Linux distributions without `apt`, `yum`, or `zypper`, mkcert says when `certutil` is missing, instead of saying that browsers aren't supported.
 - A URL as the first name, such as `mkcert https://example.test/path`, now writes `https___example.test_path.pem` instead of failing.
