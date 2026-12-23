@@ -32,6 +32,7 @@ var (
 
 	SystemTrustFilename string
 	SystemTrustCommand  []string
+	// CertutilInstallHelp is empty if the package manager is unknown.
 	CertutilInstallHelp string
 )
 
@@ -43,6 +44,10 @@ func init() {
 		CertutilInstallHelp = "yum install nss-tools"
 	case binaryExists("zypper"):
 		CertutilInstallHelp = "zypper install mozilla-nss-tools"
+	case binaryExists("pacman"):
+		CertutilInstallHelp = "pacman -S nss"
+	case binaryExists("apk"):
+		CertutilInstallHelp = "apk add nss-tools"
 	}
 	if pathExists("/etc/pki/ca-trust/source/anchors/") {
 		SystemTrustFilename = "/etc/pki/ca-trust/source/anchors/%s.pem"

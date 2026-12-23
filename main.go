@@ -190,7 +190,7 @@ func (m *mkcert) Run(args []string) {
 			warning = true
 			log.Println("Note: the local CA is not installed in the system trust store.")
 		}
-		if storeEnabled("nss") && hasNSS && CertutilInstallHelp != "" && !m.checkNSS() {
+		if storeEnabled("nss") && hasNSS && certutilSupported && !m.checkNSS() {
 			warning = true
 			log.Printf("Note: the local CA is not installed in the %s trust store.", NSSBrowsers)
 		}
@@ -283,11 +283,15 @@ func (m *mkcert) install() {
 			if hasCertutil && m.installNSS() {
 				log.Printf("The local CA is now installed in the %s trust store (requires browser restart)! 🦊", NSSBrowsers)
 				m.printNSSDatabases()
-			} else if CertutilInstallHelp == "" {
+			} else if !certutilSupported {
 				log.Printf(`Note: %s support is not available on your platform. ℹ️`, NSSBrowsers)
 			} else if !hasCertutil {
 				log.Printf(`Warning: "certutil" is not available, so the CA can't be automatically installed in %s! ⚠️`, NSSBrowsers)
-				log.Printf(`Install "certutil" with "%s" and re-run "mkcert -install" 👈`, CertutilInstallHelp)
+				if CertutilInstallHelp != "" {
+					log.Printf(`Install "certutil" with "%s" and re-run "mkcert -install" 👈`, CertutilInstallHelp)
+				} else {
+					log.Print(`Install "certutil" from NSS (Network Security Services) and re-run "mkcert -install" 👈`)
+				}
 			}
 		}
 	}
@@ -318,10 +322,14 @@ func (m *mkcert) uninstall() {
 				log.Printf("No trusted local CA was found in the %s trust store(s). ℹ️", NSSBrowsers)
 			}
 			log.Print("")
-		} else if CertutilInstallHelp != "" {
+		} else if certutilSupported {
 			log.Print("")
 			log.Printf(`Warning: "certutil" is not available, so the CA can't be automatically uninstalled from %s (if it was ever installed)! ⚠️`, NSSBrowsers)
-			log.Printf(`You can install "certutil" with "%s" and re-run "mkcert -uninstall" 👈`, CertutilInstallHelp)
+			if CertutilInstallHelp != "" {
+				log.Printf(`You can install "certutil" with "%s" and re-run "mkcert -uninstall" 👈`, CertutilInstallHelp)
+			} else {
+				log.Print(`You can install "certutil" from NSS (Network Security Services) and re-run "mkcert -uninstall" 👈`)
+			}
 			log.Print("")
 		}
 	}

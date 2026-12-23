@@ -141,7 +141,7 @@ func TestInstallNSSKeepsWorkingEntry(t *testing.T) {
 
 // TestInstallNSSNoDatabase checks the hint for a browser that never started.
 func TestInstallNSSNoDatabase(t *testing.T) {
-	requireCertutil(t)
+	certutil := requireCertutil(t)
 	if pathExists("/etc/pki/nssdb/cert9.db") || pathExists("/etc/pki/nssdb/cert8.db") {
 		t.Skip("this machine has a system-wide NSS database")
 	}
@@ -149,7 +149,12 @@ func TestInstallNSSNoDatabase(t *testing.T) {
 	// mkcert uses NSS only when it finds a Firefox binary or an NSS directory.
 	// An empty ~/.pki/nssdb is one, but isn't a database.
 	require.NoError(t, os.MkdirAll(filepath.Join(home, ".pki", "nssdb"), 0700))
-	out := mustRun(t, forkBin, t.TempDir(), nssEnv(home, t.TempDir()), "-install")
+	// Without a package manager in PATH, mkcert knows no command to install certutil.
+	bin := t.TempDir()
+	require.NoError(t, os.Symlink(certutil, filepath.Join(bin, "certutil")))
+	env := append(nssEnv(home, t.TempDir()), "PATH="+bin)
+	out := mustRun(t, forkBin, t.TempDir(), env, "-install")
+	require.NotContains(t, out, "not available on your platform")
 	require.Contains(t, out, "security databases found")
 	require.Contains(t, out, "Start each browser at least once")
 	require.NotContains(t, out, "is now installed")
@@ -236,4 +241,44 @@ func TestUninstallNSSDatabases(t *testing.T) {
 	out = mustRun(t, forkBin, work, env, "-uninstall")
 	require.NotContains(t, out, "is now uninstalled", out)
 	require.Contains(t, out, "No trusted local CA was found in the Firefox and/or Chrome/Chromium trust store(s)")
+}
+
+// TestNSSWithoutCertutil checks what mkcert says when there is a browser
+// database but no certutil. It changes no trust store, so it always runs.
+func TestNSSWithoutCertutil(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("the package managers are Linux ones")
+	}
+	tests := map[string]struct{ packageManager, help string }{
+		"apt":     {"apt", `"certutil" with "apt install libnss3-tools"`},
+		"yum":     {"yum", `"certutil" with "yum install nss-tools"`},
+		"zypper":  {"zypper", `"certutil" with "zypper install mozilla-nss-tools"`},
+		"pacman":  {"pacman", `"certutil" with "pacman -S nss"`},
+		"apk":     {"apk", `"certutil" with "apk add nss-tools"`},
+		"unknown": {"", `"certutil" from NSS (Network Security Services)`},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			home, bin, work := t.TempDir(), t.TempDir(), t.TempDir()
+			db := filepath.Join(home, ".pki", "nssdb")
+			require.NoError(t, os.MkdirAll(db, 0700))
+			require.NoError(t, os.WriteFile(filepath.Join(db, "cert9.db"), nil, 0600))
+			if tc.packageManager != "" {
+				require.NoError(t, os.WriteFile(filepath.Join(bin, tc.packageManager), nil, 0755))
+			}
+			env := append(nssEnv(home, t.TempDir()), "PATH="+bin)
+
+			out := mustRun(t, forkBin, work, env, "-install")
+			require.Contains(t, out, `"certutil" is not available, so the CA can't be automatically installed`)
+			require.Contains(t, out, "Install "+tc.help+` and re-run "mkcert -install"`)
+			require.NotContains(t, out, "not available on your platform")
+
+			out = mustRun(t, forkBin, work, env, "example.test")
+			require.Contains(t, out, "the local CA is not installed in the Firefox and/or Chrome/Chromium trust store")
+
+			out = mustRun(t, forkBin, work, env, "-uninstall")
+			require.Contains(t, out, `"certutil" is not available, so the CA can't be automatically uninstalled`)
+			require.Contains(t, out, "You can install "+tc.help+` and re-run "mkcert -uninstall"`)
+		})
+	}
 }
