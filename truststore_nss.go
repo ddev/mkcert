@@ -169,7 +169,7 @@ func (m *mkcert) installNSS() bool {
 		log.Fatal(`Fix the certutil errors above, then run "mkcert -install" again 👈`)
 	}
 	if !m.checkNSS() {
-		log.Printf("Installing in %s failed. Please report the issue with details about your environment at https://github.com/FiloSottile/mkcert/issues/new 👎", NSSBrowsers)
+		log.Printf("Installing in %s failed. Please report the issue with details about your environment at https://github.com/ddev/mkcert/issues/new 👎", NSSBrowsers)
 		return false
 	}
 	return true

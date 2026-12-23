@@ -1,0 +1,87 @@
+name: 🐞 Bug report
+description: Did mkcert not work as intended? Is it broken in a certain environment?
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ⚠️ Never attach or paste `rootCA-key.pem`. Anyone who has it can issue certificates that your computer trusts.
+  - type: textarea
+    attributes:
+      label: Short summary (TL;DR)
+      description: One or two sentences describing the problem, so anyone reading can tell at a glance what this is about. Details go in the sections below.
+      placeholder: "Firefox from Flatpak still shows a warning after `mkcert -install` on Fedora."
+    validations:
+      required: true
+  - type: checkboxes
+    attributes:
+      label: Preliminary checklist
+      options:
+        - label: I have searched the [existing issues](https://github.com/ddev/mkcert/issues?q=is%3Aissue)
+          required: true
+        - label: I use the [latest release](https://github.com/ddev/mkcert/releases/latest) of ddev/mkcert
+          required: true
+        - label: For a browser problem, I started the browser once, ran `mkcert -install` again, and restarted the browser
+  - type: input
+    attributes:
+      label: mkcert version
+      description: The output of `mkcert -version`
+      placeholder: v1.4.7
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Operating system
+      description: Name and version. For WSL2, add the Linux distribution.
+      placeholder: Ubuntu 26.04
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Browser or other client
+      description: Name, version, and how you installed it, such as deb, rpm, snap, Flatpak, or tarball.
+      placeholder: Firefox 162, Flatpak
+    validations:
+      required: false
+  - type: textarea
+    attributes:
+      label: Output of `mkcert -install`
+      description: Run it again if you no longer have the output. It lists the browser databases that mkcert found.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Actual Behavior
+      description: What went wrong? Include the exact error, or a screenshot of the browser's warning.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Expected Behavior
+      description: What did you expect to happen instead?
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Reproduction Steps
+      description: The commands you ran, and where the certificate is used, such as nginx, Node.js, or DDEV.
+      placeholder: |
+        1. Run `mkcert -install`
+        2. Run `mkcert example.test`
+        3. Open...
+        4. See error...
+    validations:
+      required: false
+  - type: textarea
+    attributes:
+      label: Anything else?
+      description: For example, whether you set `CAROOT`, `TRUST_STORES`, or `JAVA_HOME`.
+    validations:
+      required: false
+  - type: markdown
+    attributes:
+      value: |
+        ---
+        💙 The nonprofit DDEV Foundation maintains this fork of mkcert. If it saves you
+        or your team time, consider [sponsoring the project](https://ddev.com/sponsor).
