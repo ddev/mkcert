@@ -1,7 +1,8 @@
+blank_issues_enabled: false
 contact_links:
-  - name: Question 🙋
-    url: https://github.com/FiloSottile/mkcert/discussions/new?category=q-a
-    about: Have a question about how to use mkcert?
-  - name: Feature request or suggestion
-    url: https://github.com/FiloSottile/mkcert/discussions/new?category=ideas
-    about: Wish mkcert had a feature it doesn't currently have?
+  - name: 💬 DDEV Community Discord
+    url: https://ddev.com/s/discord
+    about: Join the DDEV Community to talk, exchange experiences or ask and answer questions.
+  - name: 💙 Sponsor DDEV
+    url: https://ddev.com/sponsor
+    about: DDEV is free and open source, funded by its community. Consider sponsoring to help keep it independent.
