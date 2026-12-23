@@ -15,7 +15,7 @@ import (
 )
 
 var (
-	FirefoxProfiles = []string{
+	FirefoxProfiles = append([]string{
 		os.Getenv("HOME") + "/.mozilla/firefox/*",
 		os.Getenv("HOME") + "/.mozilla/firefox-esr/*",
 		os.Getenv("HOME") + "/.mozilla/firefox-trunk/*",
@@ -25,9 +25,7 @@ var (
 		// Flatpak. Firefox keeps using .mozilla if it already exists.
 		os.Getenv("HOME") + "/.var/app/org.mozilla.firefox/.mozilla/firefox/*",
 		os.Getenv("HOME") + "/.var/app/org.mozilla.firefox/config/mozilla/firefox/*",
-		os.Getenv("HOME") + "/.var/app/app.zen_browser.zen/.zen/*",
-		os.Getenv("HOME") + "/.var/app/io.gitlab.librewolf-community/config/librewolf/librewolf/*",
-	}
+	}, firefoxForkProfiles(os.Getenv("HOME"))...)
 	NSSBrowsers = "Firefox and/or Chrome/Chromium"
 
 	SystemTrustFilename string
@@ -35,6 +33,27 @@ var (
 	// CertutilInstallHelp is empty if the package manager is unknown.
 	CertutilInstallHelp string
 )
+
+// firefoxForkProfiles returns the profile folders of browsers based on Firefox.
+// Like Firefox, they use a folder in $XDG_CONFIG_HOME unless the older one in
+// $HOME already exists. Flatpak gives each app its own version of both.
+func firefoxForkProfiles(home string) (globs []string) {
+	for _, b := range []struct{ old, current, flatpak string }{
+		{".zen", "zen", "app.zen_browser.zen"},
+		{".librewolf", "librewolf/librewolf", "io.gitlab.librewolf-community"},
+		{".floorp", "floorp", "one.ablaze.floorp"},
+		{".waterfox", "waterfox", "net.waterfox.waterfox"},
+	} {
+		app := filepath.Join(home, ".var/app", b.flatpak)
+		globs = append(globs,
+			filepath.Join(home, b.old, "*"),
+			filepath.Join(xdgDir("XDG_CONFIG_HOME", filepath.Join(home, ".config")), b.current, "*"),
+			filepath.Join(app, b.old, "*"),
+			filepath.Join(app, "config", b.current, "*"),
+		)
+	}
+	return globs
+}
 
 func init() {
 	switch {
