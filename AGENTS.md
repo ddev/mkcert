@@ -37,6 +37,46 @@ MKCERT_UPSTREAM_BIN=~/tmp/mkcert-upstream/mkcert go test -race ./...
 
 A failing compatibility test means a change in behavior that existing users would notice. Fix the change, or decide on it in an issue first.
 
+## Releasing
+
+Releases are cut by a maintainer. `.github/workflows/release.yml` does the rest: it builds with GoReleaser Pro, signs, publishes and packages. Its header comment describes each job.
+
+### Cut a release
+
+1. Start it in the Actions tab: Release, Run workflow, on `main`, with the new tag, such as `v1.4.8`. Pushing a tag does the same. A tag with a suffix, such as `v1.4.8-rc1`, makes a prerelease.
+2. Wait for all four jobs. The last step publishes the release, so there is no draft to publish by hand.
+3. Edit the release's generated notes. Immutable releases still allow that.
+4. In ddev/ddev, bump `ARG MKCERT_VERSION` in `containers/ddev-webserver/Dockerfile`. The `Makefile` reads the version from that line.
+
+To test a release change, release an `-rc` tag first. A prerelease publishes no Homebrew formula and no AUR package.
+
+### What a release publishes
+
+- **Release assets:** `mkcert-<tag>-<os>-<arch>[.exe]` for 10 targets, and `SHA256SUMS`. DDEV and others download them by URL, so these names must stay the same; the `GoReleaser snapshot` CI job checks them with `.github/workflows/check-release-assets.sh`.
+- **Signatures and attestation:** macOS binaries are signed with the DDEV Foundation's Developer ID and notarized, and Windows binaries carry its Authenticode signature. Every binary has a build provenance attestation.
+- **Packages:** the `ddev-mkcert` formula in `ddev/homebrew-ddev`, and the `ddev-mkcert-bin` AUR package. Both are published only for full releases.
+
+### Configuration
+
+- `.goreleaser.yml` compiles, and `.goreleaser/release.yml` releases the binaries the build job compiled and the signing jobs signed. Both include `.goreleaser/common.yml`, which holds everything else. All three need GoReleaser Pro. Snapshots run without a license key:
+
+  ```bash
+  goreleaser release --snapshot --clean
+  ./.github/workflows/layout-binaries.sh dist ~/tmp/prebuilt
+  PREBUILT_DIR=~/tmp/prebuilt goreleaser release --snapshot --clean --config .goreleaser/release.yml
+  ./.github/workflows/check-release-assets.sh dist
+  ```
+
+- **Secrets:** the `PUSH_SERVICE_ACCOUNT_TOKEN` and `DDEV_SIGNING_SERVICE_ACCOUNT_TOKEN` repository secrets, which reach the same 1Password items as ddev/ddev's release. They hold the GoReleaser Pro key, the AUR key, the Homebrew tap token, and the Apple signing and notarization credentials.
+- **Windows signing:** a self-hosted runner with the `windows-signer` label holds the code-signing token. Its job runs no repository code: keep it that way.
+
+### When a release fails
+
+- **Before the GoReleaser step,** a failure leaves only the tag.
+- **After it,** the draft release exists, and for a full release the Homebrew formula and the AUR package already point at its downloads, which 404 until the release is published. Fix the cause, then publish the draft, or retry.
+- **To retry with the same tag,** delete the draft release, if any, and the tag, then run the workflow again. A tag with no published release isn't protected by immutable releases.
+- **A published release can't be changed.** Its tag and assets are immutable, so fix forward with a new tag.
+
 ## Pull requests
 
 - Work in a fork and open pull requests against `main`. `main` accepts changes only through pull requests.
